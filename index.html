@@ -252,6 +252,15 @@ label { display: grid; gap: .28rem; }
 <div class="actions"><button id="delete-dungeon" class="danger">Dungeon im Editor löschen</button></div>
 <p id="manage-status" role="status"></p>
 </section>
+<section id="post-discovery" class="post-intro" aria-labelledby="post-discovery-heading">
+<h3 id="post-discovery-heading">Posts über Link finden</h3>
+<p>Füge einen Post aus diesem Konto ein. Die App folgt verlinkten Posts desselben Kontos. Ein einzelner, unverlinkter Raum wird gefunden, wenn du direkt seinen Link eingibst.</p>
+<label>Bluesky-Post-Link<input id="discovery-url" type="url" inputmode="url" placeholder="https://bsky.app/profile/…/post/…"></label>
+<div class="actions"><button id="discover-posts" type="button">Verlinkte Posts suchen</button><button id="cancel-discovery" type="button" hidden>Suche abbrechen</button></div>
+<p id="discovery-status" role="status"></p>
+<ol id="discovery-results" class="post-meta"></ol>
+<button id="use-discovery-results" class="primary" type="button" hidden>Gefundene Posts zur Löschverwaltung hinzufügen</button>
+</section>
 <form id="delete-posts" class="post-intro">
 <h3>Veröffentlichung auf Bluesky löschen</h3>
 <label>Veröffentlichung<select id="delete-plan"></select></label>
@@ -533,10 +542,12 @@ async function signInToPublicationAccount(password, account = publicationAccount
   return session;
 }
 
-async function resolvePublicationAccount(handle) {
+async function resolvePublicationAccount(handle, signal) {
   const resolver = new URL("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle");
   resolver.searchParams.set("handle", handle);
-  const options = { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12000) };
+  const options = { redirect: "error", cache: "no-store", signal: signal && AbortSignal.any
+    ? AbortSignal.any([signal, AbortSignal.timeout(12000)])
+    : signal ?? AbortSignal.timeout(12000) };
   const lookup = await fetch(resolver, options);
   if (!lookup.ok) throw new Error("Der Bluesky-Handle konnte nicht aufgelöst werden.");
   const { did } = await lookup.json();
@@ -643,7 +654,7 @@ $("account-form").addEventListener("submit", async event => {
   }
 });
 
-async function blueskyXrpc(method, { token, query, body, blob, allowMissing, account = publicationAccount } = {}) {
+async function blueskyXrpc(method, { token, query, body, blob, allowMissing, signal, account = publicationAccount } = {}) {
   const url = new URL("/xrpc/" + method, account.pds);
   if (query) url.search = new URLSearchParams(query);
   const headers = {};
@@ -655,7 +666,9 @@ async function blueskyXrpc(method, { token, query, body, blob, allowMissing, acc
     body: blob ?? (body && JSON.stringify(body)),
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(20000)
+    signal: signal && AbortSignal.any
+      ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+      : signal ?? AbortSignal.timeout(20000)
   });
   if (response.status === 204) return null;
   const payload = await response.text();
@@ -1465,6 +1478,191 @@ $("catalog-form").addEventListener("submit", async event => {
   }
 });
 
+const postKeyPattern = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/;
+const discoveryLimit = 500;
+let discoveryController;
+let discoveryResults = [];
+
+function parseBlueskyPostLink(value) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.hostname !== "bsky.app" || url.username || url.password) {
+    throw new Error("Verwende einen Link von bsky.app.");
+  }
+  const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts.length !== 4 || parts[0] !== "profile" || parts[2] !== "post" || !postKeyPattern.test(parts[3])) {
+    throw new Error("Der Link muss auf einen Bluesky-Post zeigen.");
+  }
+  return { profile: parts[1], key: parts[3] };
+}
+
+function isConfiguredAccountLink(profile) {
+  return profile === publicationAccount.did || profile.replace(/^@/, "").toLowerCase() === publicationAccount.handle.toLowerCase();
+}
+
+function linkTargetsInRecord(record) {
+  const targets = [];
+  for (const facet of record.facets ?? []) for (const feature of facet.features ?? []) {
+    if (feature.$type !== "app.bsky.richtext.facet#link" || typeof feature.uri !== "string") continue;
+    try {
+      const target = parseBlueskyPostLink(feature.uri);
+      if (isConfiguredAccountLink(target.profile)) targets.push(target.key);
+    } catch { /* External links and non-post links are outside this account's search. */ }
+  }
+  return targets;
+}
+
+function renderDiscoveryResults() {
+  $("discovery-results").replaceChildren(...discoveryResults.map((item, index) => {
+    const row = element("li");
+    const link = element("a", item.title || "Unbenannter Post");
+    link.href = publicationUrl(item.key);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.append(link, element("span", " · " + item.key + (index === 0 ? " · Sucheinstieg" : "")));
+    return row;
+  }));
+  $("use-discovery-results").hidden = !discoveryResults.length || !!discoveryController;
+}
+
+async function discoverPostsFromLink() {
+  if (discoveryController || savingAccount || publishingCatalog || publishingStory || deletingStory) return;
+  const controller = new AbortController();
+  discoveryController = controller;
+  discoveryResults = [];
+  renderDiscoveryResults();
+  $("discovery-url").disabled = true;
+  $("discover-posts").disabled = true;
+  $("delete-plan").disabled = true;
+  $("delete-remote").disabled = true;
+  $("cancel-discovery").hidden = false;
+  const status = $("discovery-status");
+  const visited = new Set();
+  const pending = [];
+  let unavailable = 0;
+  let stoppedAtLimit = false;
+  const results = [];
+  try {
+    const startUrl = $("discovery-url").value.trim();
+    if (!startUrl) throw new Error("Füge zuerst den Link zu einem Bluesky-Post ein.");
+    const start = parseBlueskyPostLink(startUrl);
+    if (!isConfiguredAccountLink(start.profile)) {
+      if (start.profile.startsWith("did:")) throw new Error("Der Post gehört nicht zum eingerichteten Bluesky-Konto.");
+      const resolved = await resolvePublicationAccount(start.profile.replace(/^@/, ""), controller.signal);
+      if (resolved.did !== publicationAccount.did) throw new Error("Der Post gehört nicht zum eingerichteten Bluesky-Konto.");
+    }
+    pending.push(start.key);
+    visited.add(start.key);
+    const account = publicationAccount;
+    while (pending.length && !controller.signal.aborted && results.length < discoveryLimit) {
+      const key = pending.shift();
+      status.textContent = results.length + " Posts gefunden · prüfe " + key + " · " + pending.length + " weitere vorgemerkt.";
+      let post;
+      try {
+        post = await blueskyXrpc("com.atproto.repo.getRecord", {
+          query: { repo: account.did, collection: postCollection, rkey: key }, account,
+          allowMissing: true, signal: controller.signal
+        });
+      } catch (error) {
+        if (controller.signal.aborted) break;
+        throw error;
+      }
+      if (!post) {
+        unavailable++;
+        continue;
+      }
+      if (post.uri !== "at://" + account.did + "/" + postCollection + "/" + key ||
+          post.value?.$type !== postCollection || typeof post.value.text !== "string") {
+        unavailable++;
+        continue;
+      }
+      const title = post.value.text.split("\n", 1)[0].trim().slice(0, 180) || "Unbenannter Post";
+      results.push({ key, title, record: structuredClone(post.value) });
+      for (const target of linkTargetsInRecord(post.value)) {
+        if (visited.has(target)) continue;
+        if (visited.size >= discoveryLimit) {
+          stoppedAtLimit = true;
+          break;
+        }
+        visited.add(target);
+        pending.push(target);
+      }
+    }
+    stoppedAtLimit ||= pending.length > 0;
+    discoveryResults = results;
+    renderDiscoveryResults();
+    const outcome = controller.signal.aborted ? "Suche abgebrochen" : stoppedAtLimit ? "Suchlimit erreicht" : "Suche abgeschlossen";
+    status.textContent = outcome + " · " + results.length + (results.length === 1 ? " Post gefunden" : " Posts gefunden") +
+      (unavailable ? " · " + unavailable + " Post-Adresse(n) nicht verfügbar" : "") + ".";
+  } catch (error) {
+    discoveryResults = results;
+    renderDiscoveryResults();
+    status.textContent = (controller.signal.aborted ? "Suche abgebrochen" : error.message) +
+      (results.length ? " · " + results.length + " bereits gefundene Posts können übernommen werden." : "");
+  } finally {
+    discoveryController = undefined;
+    $("discovery-url").disabled = false;
+    $("discover-posts").disabled = false;
+    $("delete-plan").disabled = deletingStory;
+    $("cancel-discovery").hidden = true;
+    renderDiscoveryResults();
+    renderDeleteList();
+  }
+}
+
+$("discover-posts").addEventListener("click", discoverPostsFromLink);
+$("discovery-url").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); discoverPostsFromLink(); }
+});
+$("cancel-discovery").addEventListener("click", () => {
+  discoveryController?.abort();
+  $("discovery-status").textContent = "Breche nach der laufenden Anfrage ab …";
+});
+$("use-discovery-results").addEventListener("click", () => {
+  if (!discoveryResults.length || discoveryController) return;
+  try {
+    const root = discoveryResults[0];
+    const archived = JSON.parse(localStorage.getItem(publicationArchiveKey) ?? "[]");
+    let plan = archived.find(item => item.discoveryRoot === root.key);
+    if (!plan) {
+      plan = {
+        title: "Linkfund · " + root.title,
+        discoveryRoot: root.key,
+        discoverySignature: "",
+        complete: false,
+        removalStarted: false,
+        removalComplete: false,
+        posts: []
+      };
+      archived.push(plan);
+    }
+    const existing = new Map(plan.posts.map(post => [post.key, post]));
+    for (const item of discoveryResults) {
+      const previous = existing.get(item.key);
+      existing.set(item.key, {
+        key: item.key,
+        room: { title: item.title },
+        record: item.record,
+        ...(previous?.removed ? { removed: true } : {}),
+        ...(previous?.receipt ? { receipt: previous.receipt } : {})
+      });
+    }
+    const mergedPosts = [...existing.values()];
+    plan.posts = [...mergedPosts.filter(post => post.key !== root.key), existing.get(root.key)];
+    plan.discoverySignature = [...existing.keys()].sort().join(",");
+    plan.removalComplete = false;
+    localStorage.setItem(publicationArchiveKey, JSON.stringify(archived));
+    renderDungeonManagement();
+    $("delete-plan").value = root.key;
+    renderDeleteList();
+    $("delete-result").textContent = discoveryResults.length + " Posts aus der Linksuche sind jetzt als Löschplan gespeichert. Prüfe sie, bevor du die Löschung startest.";
+    status.textContent = "Gefundene Posts wurden zur Löschverwaltung hinzugefügt.";
+    discoveryResults = [];
+    renderDiscoveryResults();
+  } catch (error) {
+    $("discovery-status").textContent = "Die gefundenen Posts konnten nicht gespeichert werden. " + error.message;
+  }
+});
+
 function renderDeleteList(checkedPosts) {
   const entry = deleteOptions.find(({ plan }) => plan.posts.at(-1).key === $("delete-plan").value);
   const candidates = entry ? [...entry.plan.posts].reverse() : [];
@@ -1476,7 +1674,7 @@ function renderDeleteList(checkedPosts) {
   $("delete-remote").textContent = entry?.plan.removalStarted
     ? "Löschung prüfen und fortsetzen"
     : "Posts prüfen und Löschung vorbereiten";
-  $("delete-remote").disabled = !entry || deletingStory || publishingStory;
+  $("delete-remote").disabled = !entry || deletingStory || publishingStory || !!discoveryController;
   const list = $("delete-list");
   list.replaceChildren(...candidates.map(post => {
     const row = element("li");
@@ -1505,6 +1703,7 @@ function renderDungeonManagement() {
   select.value = deleteOptions.some(({ plan }) => plan.posts.at(-1).key === previouslySelected)
     ? previouslySelected
     : deleteOptions[0]?.plan.posts.at(-1).key ?? "";
+  select.disabled = !!discoveryController || deletingStory || publishingStory;
   renderDeleteList();
 }
 
@@ -1677,6 +1876,7 @@ $("delete-posts").addEventListener("submit", async event => {
   }
 });
 $("manage-dialog").addEventListener("close", () => {
+  discoveryController?.abort();
   finishDeletionConfirmation(false);
 });
 
