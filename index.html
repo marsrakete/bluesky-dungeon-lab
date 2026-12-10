@@ -959,7 +959,7 @@ function galleryCatalogRecord(room, entries, links, withMenu) {
     nav.push({ label: "Top", key: links.startKey });
     nav.push({ label: "Map", key: links.mapKey });
   }
-  record.text += "\n";
+  record.text += "\n\n";
   nav.forEach(({ label, key }, index) => addPostLink(record, label, publicationUrl(key), index ? " | " : ""));
   return { record, body, nav };
 }
