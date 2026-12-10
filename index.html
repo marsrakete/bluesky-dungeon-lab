@@ -137,6 +137,8 @@ label { display: grid; gap: .28rem; }
 <div class="form"><label>Raumname<input id="room-title"></label><label id="room-text-field">Raumtext<textarea id="room-text" rows="5"></textarea></label>
 <label class="check"><input id="start" type="checkbox"> Als Startraum verwenden</label>
 <label class="check"><input id="ending" type="checkbox"> Als Ende der Geschichte markieren</label>
+<label>Bluesky-Inhaltshinweis<select id="room-content-warning"><option value="">Kein Hinweis</option><option value="nudity">Künstlerische Nacktheit (nudity)</option><option value="sexual">Sexuell suggestiv (sexual)</option><option value="porn">Explizite Sexualität (porn)</option></select></label>
+<p id="room-content-warning-help" class="post-meta">Gilt für den gesamten Post und alle Bilder dieses Raums. Bluesky zeigt den Hinweis entsprechend den Einstellungen der Betrachtenden an.</p>
 <details id="room-illustration-editor">
 <summary>Raumbild</summary>
 <div class="room-image-controls">
@@ -156,6 +158,7 @@ label { display: grid; gap: .28rem; }
 </div>
 <div id="gallery-image-controls" class="room-image-controls" hidden>
 <p>Bis zu 10 echte Kunstwerke in einem Raum. Jedes Bild erhält eigene Angaben und ALT-Text; die KI-Bildfunktionen sind hier ausgeblendet.</p>
+<p>Beim Posten wird der ALT-Text ergänzt: Werktitel — Künstler/in - deine Bildbeschreibung.</p>
 <label>Bilder hinzufügen<input id="gallery-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
 <p id="gallery-image-status" class="post-meta" role="status"></p><div id="gallery-image-list"></div>
 </div>
@@ -368,6 +371,7 @@ function validate(project) {
         typeof room.title !== "string" || typeof room.text !== "string" ||
         ![room.x, room.y].every(value => Number.isFinite(value) && value >= 0 && value <= maxCoordinate) ||
         !Array.isArray(room.exits) ||
+        (room.contentWarning !== undefined && !["nudity", "sexual", "porn"].includes(room.contentWarning)) ||
         (room.artHint !== undefined && (typeof room.artHint !== "string" || room.artHint.length > 1600)) ||
         (room.image !== undefined && !validRoomImage(room.image)) ||
         (room.imageMode !== undefined && !["single", "gallery"].includes(room.imageMode)) ||
@@ -974,6 +978,7 @@ function planPublication(story, withMenu = false) {
       text: roomName(room),
       createdAt: "<Zeitpunkt der Veröffentlichung>"
     };
+    applyRoomSelfLabel(record, room);
     if (room.id === story.start) {
       const tag = "DungeonStart";
       const heading = "🏰 " + (story.title.trim().replace(/\s+/g, " ") || "Unbenannter Dungeon");
@@ -1085,6 +1090,8 @@ function renderPublicationPreview() {
     card.tabIndex = -1;
     const markers = [(index + 1) + ". " + roomName(room)];
     if (catalog) markers.push("Werkverzeichnis" + (catalogParts > 1 ? " · Teil " + catalogPart + " / " + catalogParts : ""));
+    const warning = record.labels?.values?.[0]?.val;
+    if (warning) markers.push("Inhaltshinweis: " + contentWarningName(warning));
     if (room.id && room.id === (displayedPublication.start ?? posts.at(-1).room.id)) markers.push("Startraum");
     if (room.ending) markers.push("Ende");
     if (!reachable) markers.push("Vom Start aus nicht erreichbar");
@@ -1098,7 +1105,7 @@ function renderPublicationPreview() {
       const currentRoom = project.rooms.find(item => item.id === room.id);
       for (const meta of room.galleryImages ?? []) {
         const image = currentRoom?.galleryImages?.find(item => item.assetId === meta.assetId);
-        if (image?.data) appendPostImage(card, image);
+        if (image?.data) appendPostImage(card, { ...image, alt: galleryPostAlt(image) });
         else card.append(element("p", (meta.title || "Galeriebild") + " · Bilddaten werden beim Veröffentlichen aus dem lokalen Speicher geladen."));
       }
     } else if (room.image) appendPostImage(card, room.image);
@@ -1181,6 +1188,24 @@ function imageEmbed(blob, alt, width, height) {
   };
 }
 
+function galleryPostAlt(image) {
+  const credit = [(image.title ?? "").trim(), (image.artist ?? "").trim()].filter(Boolean).join(" — ");
+  const description = (image.alt ?? "").trim();
+  return credit && description ? credit + " - " + description : credit || description;
+}
+
+function applyRoomSelfLabel(record, room) {
+  if (!room.contentWarning) return;
+  record.labels = {
+    $type: "com.atproto.label.defs#selfLabels",
+    values: [{ val: room.contentWarning }]
+  };
+}
+
+function contentWarningName(value) {
+  return ({ nudity: "Künstlerische Nacktheit", sexual: "Sexuell suggestiv", porn: "Explizite Sexualität" })[value] ?? "";
+}
+
 async function embedRoomImage(plan, post, token, progress) {
   const { room, record } = post;
   if (record.embed) return;
@@ -1194,7 +1219,7 @@ async function embedRoomImage(plan, post, token, progress) {
       const bytes = Uint8Array.from(atob(data.split(",")[1]), character => character.charCodeAt(0));
       const uploaded = await blueskyXrpc("com.atproto.repo.uploadBlob", { token, blob: new Blob([bytes], { type: "image/jpeg" }), account: publicationAccount });
       if (!uploaded.blob) throw new Error("Bluesky hat keinen Bildverweis zurückgegeben.");
-      images.push({ $type: "app.bsky.embed.gallery#image", image: uploaded.blob, alt: item.alt, aspectRatio: { width: item.width, height: item.height } });
+      images.push({ $type: "app.bsky.embed.gallery#image", image: uploaded.blob, alt: galleryPostAlt(item), aspectRatio: { width: item.width, height: item.height } });
       progress.imageUploaded();
     }
     record.embed = room.galleryImages.length > 4
@@ -2051,6 +2076,8 @@ function renderPostPreview() {
       meta.push("Werkverzeichnis");
       if (post.catalogParts > 1) meta.push("Teil " + post.catalogPart + " / " + post.catalogParts);
     }
+    const warning = record.labels?.values?.[0]?.val;
+    if (warning) meta.push("Inhaltshinweis: " + contentWarningName(warning));
     if (!catalog && room.id === project.start) meta.push("Startraum");
     if (room.ending) meta.push("Ende");
     if (!reachable) meta.push("Vom Start aus nicht erreichbar");
@@ -2063,10 +2090,10 @@ function renderPostPreview() {
 
     const sourceRoom = !catalog && project.rooms.find(item => item.id === room.id);
     if (sourceRoom?.imageMode === "gallery") {
-      for (const image of sourceRoom.galleryImages ?? []) appendPostImage(card, image);
+      for (const image of sourceRoom.galleryImages ?? []) appendPostImage(card, { ...image, alt: galleryPostAlt(image) });
       if (sourceRoom.galleryImages?.length) record.embed = sourceRoom.galleryImages.length > 4
-        ? { $type: "app.bsky.embed.gallery", items: sourceRoom.galleryImages.map(image => ({ $type: "app.bsky.embed.gallery#image", alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) }
-        : { $type: "app.bsky.embed.images", images: sourceRoom.galleryImages.map(image => ({ alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) };
+        ? { $type: "app.bsky.embed.gallery", items: sourceRoom.galleryImages.map(image => ({ $type: "app.bsky.embed.gallery#image", alt: galleryPostAlt(image), aspectRatio: { width: image.width, height: image.height } })) }
+        : { $type: "app.bsky.embed.images", images: sourceRoom.galleryImages.map(image => ({ alt: galleryPostAlt(image), aspectRatio: { width: image.width, height: image.height } })) };
     } else if (sourceRoom?.image) {
       appendPostImage(card, sourceRoom.image);
       record.embed = imageEmbed("<Bild-Blob nach dem Upload>", sourceRoom.image.alt, sourceRoom.image.width, sourceRoom.image.height);
@@ -2832,6 +2859,7 @@ function renderInspector() {
   $("room-info").textContent = room.id === project.start ? "Startraum" : roomName(room);
   $("room-title").value = room.title;
   $("room-text").value = room.text;
+  $("room-content-warning").value = room.contentWarning ?? "";
   $("room-image-status").textContent = imageRequests.has(room) ? "Raumbild wird verarbeitet …" : "";
   renderRoomImageEditor(room);
   $("start").checked = room.id === project.start;
@@ -2947,6 +2975,13 @@ $("ending").addEventListener("change", () => {
   getRoom(selected).ending = $("ending").checked;
   save();
   renderMap();
+});
+$("room-content-warning").addEventListener("change", () => {
+  const room = getRoom(selected);
+  const warning = $("room-content-warning").value;
+  if (warning) room.contentWarning = warning;
+  else delete room.contentWarning;
+  save();
 });
 $("connect").addEventListener("click", () => { connecting = !connecting; renderMap(); });
 $("map-zoom-in").addEventListener("click", () => applyMapZoom(mapZoom * 1.2));
