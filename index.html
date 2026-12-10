@@ -81,6 +81,12 @@ label { display: grid; gap: .28rem; }
 #batch-import-list:empty { display: none; }
 #dungeon-art-settings { margin-bottom: 1rem; padding: .8rem 1rem; }
 .room-image-controls { display: grid; gap: .6rem; padding: .6rem 0; }
+.gallery-item { display:grid; grid-template-columns: 90px minmax(0,1fr); gap:.7rem; padding:.7rem; border:1px solid var(--line); border-radius:.6rem; }
+.gallery-item img { width:90px; height:90px; object-fit:cover; border-radius:.4rem; }
+.gallery-item-fields { display:grid; gap:.45rem; min-width:0; }
+#game-gallery { display:flex; align-items:center; gap:.6rem; }
+#game-gallery img { flex:1; min-width:0; }
+#game-gallery-count { min-width:5rem; text-align:center; }
 .dungeon-map { display: block; width: 100%; margin-top: .75rem; border-radius: .55rem; }
 #delete-posts button { color: #ffb9c9; }
 .post-card { padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #131628; overflow-wrap: anywhere; }
@@ -117,6 +123,8 @@ label { display: grid; gap: .28rem; }
 <details id="room-illustration-editor">
 <summary>Raumbild</summary>
 <div class="room-image-controls">
+<label>Bildmodus<select id="room-image-mode"><option value="single">Einzelbild</option><option value="gallery">Galerie</option></select></label>
+<div id="single-image-controls" class="room-image-controls">
 <label>Bildhinweis für diesen Raum<textarea id="room-art-hint" rows="2" maxlength="1600" placeholder="Sichtbare Motive und Ausgänge"></textarea></label>
 <div class="actions"><button id="generate-room-image" type="button" disabled>Bild und ALT-Text erzeugen</button><button id="copy-room-prompt" type="button">ChatGPT-Prompt kopieren</button></div>
 <label>ChatGPT-Prompt für Bild und ALT-Text<textarea id="room-art-prompt" readonly rows="4"></textarea></label>
@@ -129,6 +137,11 @@ label { display: grid; gap: .28rem; }
 <div id="room-image-actions" class="actions" hidden><button id="describe-room-image" type="button">ALT-Text erzeugen</button><button id="remove-room-image" type="button">Bild aus Raum entfernen</button></div>
 <p id="room-image-status" class="post-meta" role="status"></p>
 </div>
+<div id="gallery-image-controls" class="room-image-controls" hidden>
+<p>Bis zu 10 echte Kunstwerke in einem Raum. Jedes Bild erhält eigene Angaben und ALT-Text; die KI-Bildfunktionen sind hier ausgeblendet.</p>
+<label>Bilder hinzufügen<input id="gallery-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+<p id="gallery-image-status" class="post-meta" role="status"></p><div id="gallery-image-list"></div>
+</div>
 </details>
 <div class="panel-head exit-head"><h3>Ausgänge</h3><button id="add-exit">+ Ausgang</button></div>
 <div id="exits"></div><button id="delete" class="danger">Raum löschen</button></div>
@@ -136,7 +149,7 @@ label { display: grid; gap: .28rem; }
 </div>
 <section id="game" class="panel game" hidden aria-labelledby="game-title">
 <div class="panel-head"><div><h2>Spielvorschau</h2><p id="route"></p></div><button id="restart">Neu starten</button></div>
-<div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><img id="game-illustration" class="room-illustration" hidden><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
+<div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><img id="game-illustration" class="room-illustration" hidden><div id="game-gallery" hidden><button id="gallery-prev" type="button" aria-label="Vorheriges Bild">‹</button><img id="game-gallery-image" class="room-illustration" alt=""><span id="game-gallery-count"></span><button id="gallery-next" type="button" aria-label="Nächstes Bild">›</button></div><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
 </section>
 <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-heading">
 <div class="panel-head"><div><h2 id="post-heading">Bluesky-Vorschau</h2><p id="post-count"></p></div><form method="dialog"><button autofocus>Schließen</button></form></div>
@@ -255,6 +268,7 @@ label { display: grid; gap: .28rem; }
 </form>
 </dialog>
 </main><script>
+(async () => {
 "use strict";
 
 const example = {
@@ -317,6 +331,12 @@ function validate(project) {
         !Array.isArray(room.exits) ||
         (room.artHint !== undefined && (typeof room.artHint !== "string" || room.artHint.length > 1600)) ||
         (room.image !== undefined && !validRoomImage(room.image)) ||
+        (room.imageMode !== undefined && !["single", "gallery"].includes(room.imageMode)) ||
+        (room.galleryImages !== undefined && (!Array.isArray(room.galleryImages) || room.galleryImages.length > 10 || room.galleryImages.some(image =>
+          typeof image.assetId !== "string" || typeof image.alt !== "string" || image.alt.length > 500 ||
+          [image.width, image.height].some(size => !Number.isInteger(size) || size < 1 || size > 4000) ||
+          ["title", "artist", "source"].some(key => image[key] !== undefined && typeof image[key] !== "string") ||
+          (image.data !== undefined && (typeof image.data !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image.data)))))) ||
         (room.ending !== undefined && typeof room.ending !== "boolean")) {
       throw new Error("Ein Raum hat ungültige Daten oder eine doppelte ID.");
     }
@@ -339,26 +359,65 @@ function status(message) {
   $("status").textContent = message;
 }
 
-function save(message = "In diesem Browser gespeichert") {
+const galleryDbName = "bluesky-dungeon-lab-gallery-v1";
+let galleryDbPromise;
+function galleryDb() {
+  if (!galleryDbPromise) galleryDbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(galleryDbName, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets", { keyPath: "assetId" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return galleryDbPromise;
+}
+async function galleryAssetPut(image) {
+  const db = await galleryDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction("assets", "readwrite");
+    tx.objectStore("assets").put({ assetId: image.assetId, data: image.data });
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+  });
+}
+async function galleryAssetGet(assetId) {
+  const db = await galleryDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("assets").objectStore("assets").get(assetId);
+    request.onsuccess = () => resolve(request.result?.data);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function save(message = "In diesem Browser gespeichert") {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(project));
+    for (const room of project.rooms) for (const image of room.galleryImages ?? []) {
+      if (image.data) await galleryAssetPut(image);
+    }
+    const stored = structuredClone(project);
+    for (const room of stored.rooms) for (const image of room.galleryImages ?? []) delete image.data;
+    localStorage.setItem(storageKey, JSON.stringify(stored));
     status(message);
-  } catch {
-    status("Browserspeicher nicht verfügbar. Sichere deine Änderungen über „Dungeon-Projekt sichern“.");
+  } catch (error) {
+    status("Galerie konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
   }
 }
 
-function load() {
+async function load() {
   try {
     const saved = localStorage.getItem(storageKey);
-    if (saved) return validate(JSON.parse(saved));
-  } catch {
-    status("Der lokale Stand konnte nicht geladen werden. Die Beispielgeschichte wurde geöffnet.");
+    if (saved) {
+      const loaded = validate(JSON.parse(saved));
+      for (const room of loaded.rooms) for (const image of room.galleryImages ?? []) {
+        if (!image.data) image.data = await galleryAssetGet(image.assetId);
+        if (!image.data) throw new Error("Galeriebild fehlt im lokalen Speicher: " + (image.title || image.assetId));
+      }
+      return loaded;
+    }
+  } catch (error) {
+    status("Der lokale Stand konnte nicht vollständig geladen werden. " + error.message);
   }
   return structuredClone(example);
 }
 
-let project = load();
+let project = await load();
 let selected = project.start;
 let connecting = false;
 let playing = false;
@@ -733,6 +792,16 @@ function mapStorySnapshot(story) {
   };
 }
 
+function galleryCaptionLines(room) {
+  return (room.imageMode === "gallery" ? room.galleryImages ?? [] : []).map(image => {
+    const title = image.title.trim();
+    const artist = image.artist.trim();
+    const source = image.source.trim();
+    const caption = [title, artist].filter(Boolean).join(" — ");
+    return [caption && "🖼️ " + caption, source && "Quelle: " + source].filter(Boolean).join("\n");
+  }).filter(Boolean).join("\n\n");
+}
+
 function planPublication(story, withMenu = false) {
   let keys = publicationKeys.get(story);
   if (!keys) {
@@ -767,6 +836,8 @@ function planPublication(story, withMenu = false) {
       }];
     }
     if (room.text.trim()) record.text += "\n\n" + room.text.trim();
+    const captions = galleryCaptionLines(room);
+    if (captions) record.text += "\n\n" + captions;
     if (room.ending) record.text += "\n\nGeschichte beendet";
     const body = record.text;
     if (room.exits.length) record.text += "\n";
@@ -782,8 +853,9 @@ function planPublication(story, withMenu = false) {
       addPostLink(record, "Top", publicationUrl(startKey));
       addPostLink(record, "Map", publicationUrl(mapKey), " | ");
     }
-    const { id, title, ending, image } = room;
-    return { room: { id, title, ending, image }, reachable, key, body, exits, record };
+    const { id, title, ending, image, imageMode, galleryImages } = room;
+    const gallery = (galleryImages ?? []).map(({ assetId, title: workTitle, artist, source, alt, width, height }) => ({ assetId, title: workTitle, artist, source, alt, width, height }));
+    return { room: { id, title, ending, image, imageMode, galleryImages: gallery }, reachable, key, body, exits, record };
   });
   if (withMenu) {
     const body = "Dungeonkarte";
@@ -819,7 +891,9 @@ function renderPublicationPreview() {
   const warnings = [];
   const oversized = posts.filter(({ record }) => measurePost(record.text).overLimit).length;
   const unreachable = posts.filter(post => !post.reachable).length;
-  const missingAlt = posts.filter(({ room }) => room.image && !room.image.alt.trim()).length;
+  const missingAlt = posts.filter(({ room }) => room.imageMode === "gallery"
+    ? !room.galleryImages?.length || room.galleryImages.some(image => !image.alt.trim())
+    : room.image && !room.image.alt.trim()).length;
   $("publish-story").disabled = publishingStory || deletingStory || !!complete || !!removalStarted || !!removalComplete || oversized > 0 || missingAlt > 0;
   if (missingAlt) warnings.push(missingAlt + (missingAlt === 1 ? " Raumbild braucht" : " Raumbilder brauchen") + " noch ALT-Text.");
   if (removalComplete) warnings.push("Diese Veröffentlichung wurde gelöscht. Du kannst einen neuen Plan mit neuen Post-Adressen für den Dungeon aus dem Editor vorbereiten.");
@@ -856,7 +930,14 @@ function renderPublicationPreview() {
       card.append(line);
     }
     if (map) card.append(mapCanvas(displayedPublication.mapStory));
-    if (room.image) appendPostImage(card, room.image);
+    if (room.imageMode === "gallery") {
+      const currentRoom = project.rooms.find(item => item.id === room.id);
+      for (const meta of room.galleryImages ?? []) {
+        const image = currentRoom?.galleryImages?.find(item => item.assetId === meta.assetId);
+        if (image?.data) appendPostImage(card, image);
+        else card.append(element("p", (meta.title || "Galeriebild") + " · Bilddaten werden beim Veröffentlichen aus dem lokalen Speicher geladen."));
+      }
+    } else if (room.image) appendPostImage(card, room.image);
     if (displayedPublication.withMenu) {
       const menu = element("p");
       const targets = [["Top", posts.at(-1).key]];
@@ -902,25 +983,27 @@ $("publication-menu").addEventListener("change", () => {
 function publicationProgress(plan) {
   const postBar = $("publication-post-progress");
   const imageBar = $("publication-image-progress");
-  const images = plan.posts.filter(post => post.map || post.room.image);
+  const imageCount = post => post.map ? 1 : post.room.imageMode === "gallery"
+    ? (post.room.galleryImages?.length ?? 0) : post.room.image ? 1 : 0;
+  const totalImages = plan.posts.reduce((sum, post) => sum + imageCount(post), 0);
   let confirmed = 0;
-  let uploaded = images.filter(post => post.record.embed).length;
+  let uploaded = plan.posts.reduce((sum, post) => sum + (post.record.embed ? imageCount(post) : 0), 0);
   $("publication-progress").hidden = false;
-  $("publication-image-row").hidden = images.length === 0;
+  $("publication-image-row").hidden = totalImages === 0;
   postBar.max = plan.posts.length;
-  imageBar.max = images.length || 1;
+  imageBar.max = totalImages || 1;
 
   function update() {
     postBar.value = confirmed;
     imageBar.value = uploaded;
     $("publication-post-count").textContent = "Posts " + confirmed + " / " + plan.posts.length;
-    $("publication-image-count").textContent = "Bilder " + uploaded + " / " + images.length;
+    $("publication-image-count").textContent = "Bilder " + uploaded + " / " + totalImages;
   }
 
   update();
   return {
     message: text => { $("publication-result").textContent = text; },
-    nextImage: label => { $("publication-result").textContent = "Bild " + (uploaded + 1) + " / " + images.length + " wird hochgeladen · " + label; },
+    nextImage: label => { $("publication-result").textContent = "Bild " + (uploaded + 1) + " / " + totalImages + " wird hochgeladen · " + label; },
     imageUploaded: () => { uploaded++; update(); },
     postConfirmed: () => { confirmed++; update(); }
   };
@@ -953,7 +1036,27 @@ function imageEmbed(blob, alt, width, height) {
 
 async function embedRoomImage(plan, post, token, progress) {
   const { room, record } = post;
-  if (!room.image || record.embed) return;
+  if (record.embed) return;
+  if (room.imageMode === "gallery" && room.galleryImages?.length) {
+    const images = [];
+    for (const item of room.galleryImages) {
+      if (!item.alt.trim()) throw new Error("Für „" + (item.title || roomName(room)) + "“ fehlt der ALT-Text.");
+      progress.nextImage(item.title || roomName(room));
+      const data = item.data || await galleryAssetGet(item.assetId);
+      if (!data) throw new Error("Galeriebild fehlt im Browserspeicher: " + (item.title || item.assetId));
+      const bytes = Uint8Array.from(atob(data.split(",")[1]), character => character.charCodeAt(0));
+      const uploaded = await blueskyXrpc("com.atproto.repo.uploadBlob", { token, blob: new Blob([bytes], { type: "image/jpeg" }), account: publicationAccount });
+      if (!uploaded.blob) throw new Error("Bluesky hat keinen Bildverweis zurückgegeben.");
+      images.push({ $type: "app.bsky.embed.gallery#image", image: uploaded.blob, alt: item.alt, aspectRatio: { width: item.width, height: item.height } });
+      progress.imageUploaded();
+    }
+    record.embed = room.galleryImages.length > 4
+      ? { $type: "app.bsky.embed.gallery", items: images }
+      : { $type: "app.bsky.embed.images", images: images.map(({ $type, ...image }) => image) };
+    localStorage.setItem(publicationStorageKey, JSON.stringify(plan));
+    return;
+  }
+  if (!room.image) return;
   if (!room.image.alt.trim()) throw new Error("Für „" + roomName(room) + "“ fehlt der ALT-Text.");
   progress.nextImage(roomName(room));
   const bytes = Uint8Array.from(atob(room.image.data.split(",")[1]), character => character.charCodeAt(0));
@@ -1607,6 +1710,8 @@ function renderPostPreview() {
     const body = element("p");
     body.className = "post-text";
     if (room.text.trim()) record.text += "\n\n" + room.text.trim();
+    const captions = galleryCaptionLines(room);
+    if (captions) record.text += "\n\n" + captions;
     body.textContent = record.text;
     card.append(header, body);
 
@@ -1628,7 +1733,12 @@ function renderPostPreview() {
       card.append(line);
     }
 
-    if (room.image) {
+    if (room.imageMode === "gallery") {
+      for (const image of room.galleryImages ?? []) appendPostImage(card, { data: image.data, alt: image.alt, width: image.width, height: image.height });
+      if (room.galleryImages?.length) record.embed = room.galleryImages.length > 4
+        ? { $type: "app.bsky.embed.gallery", items: room.galleryImages.map(image => ({ $type: "app.bsky.embed.gallery#image", alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) }
+        : { $type: "app.bsky.embed.images", images: room.galleryImages.map(image => ({ alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) };
+    } else if (room.image) {
       appendPostImage(card, room.image);
       record.embed = imageEmbed("<Bild-Blob nach dem Upload>", room.image.alt, room.image.width, room.image.height);
     }
@@ -1836,9 +1946,9 @@ function roomBatchPrompt(story, rooms) {
 }
 
 function renderImageBatchPrompt() {
-  const missing = batchReadiness(project);
   const includeAll = $("batch-all-rooms").checked;
-  const rooms = project.rooms.filter(room => includeAll || !room.image);
+  const rooms = project.rooms.filter(room => room.imageMode !== "gallery" && (includeAll || !room.image));
+  const missing = batchReadiness({ rooms });
   const ready = !missing.length && rooms.length > 0;
   $("batch-missing").replaceChildren(...missing.map(issue => element("li", issue)));
   $("batch-missing").hidden = !missing.length;
@@ -2076,13 +2186,124 @@ function showRoomImage(node, image) {
 
 function renderDungeonReference() {
   const reference = getRoom(project.artReference);
-  $("dungeon-reference-status").textContent = reference?.image
+  $("dungeon-reference-status").textContent = reference?.imageMode !== "gallery" && reference?.image
     ? "Stilreferenz: Raumbild aus „" + roomName(reference) + "“."
     : "Eine optionale Stilreferenz wählst du bei einem Raumbild aus.";
 }
 
+let galleryPreviewIndex = 0;
+function renderGalleryEditor(room) {
+  const list = $("gallery-image-list");
+  list.replaceChildren();
+  const images = room.galleryImages ?? [];
+  $("gallery-image-files").disabled = images.length >= 10;
+  $("gallery-image-status").textContent = images.length + " / 10 Bilder";
+  for (const [index, image] of images.entries()) {
+    const card = element("div");
+    card.className = "gallery-item";
+    const thumbnail = element("img");
+    thumbnail.src = image.data;
+    thumbnail.alt = image.alt || image.title || "Galeriebild " + (index + 1);
+    const fields = element("div");
+    fields.className = "gallery-item-fields";
+    for (const [key, labelText, placeholder] of [["title", "Werktitel", "Titel"], ["artist", "Künstler/in", "Name"], ["source", "Quelle (optional)", "Sammlung oder URL"], ["alt", "ALT-Text", "Sachliche Beschreibung des sichtbaren Bildes"]]) {
+      const input = key === "alt" ? document.createElement("textarea") : document.createElement("input");
+      input.value = image[key] ?? "";
+      input.placeholder = placeholder;
+      input.maxLength = key === "alt" ? 500 : key === "source" ? 300 : key === "title" ? 120 : 100;
+      const label = element("label", labelText);
+      label.append(input);
+      input.addEventListener("input", () => { image[key] = input.value; save(); });
+      fields.append(label);
+    }
+    const actions = element("div");
+    actions.className = "actions";
+    actions.append(action("↑", () => { if (index) { [images[index - 1], images[index]] = [images[index], images[index - 1]]; renderGalleryEditor(room); save(); } }),
+      action("↓", () => { if (index < images.length - 1) { [images[index + 1], images[index]] = [images[index], images[index + 1]]; renderGalleryEditor(room); save(); } }),
+      action("Entfernen", () => { images.splice(index, 1); renderGalleryEditor(room); save(); }));
+    fields.append(actions);
+    card.append(thumbnail, fields);
+    list.append(card);
+  }
+}
+
+function renderGameGallery(room) {
+  const box = $("game-gallery");
+  const images = room.imageMode === "gallery" ? room.galleryImages ?? [] : [];
+  box.hidden = !images.length;
+  if (!images.length) return;
+  galleryPreviewIndex = Math.min(galleryPreviewIndex, images.length - 1);
+  const image = images[galleryPreviewIndex];
+  $("game-gallery-image").src = image.data;
+  $("game-gallery-image").alt = image.alt;
+  $("game-gallery-count").textContent = (galleryPreviewIndex + 1) + " / " + images.length;
+}
+
+$("room-image-mode").addEventListener("change", () => {
+  const room = getRoom(selected);
+  room.imageMode = $("room-image-mode").value;
+  if (room.imageMode === "gallery") room.galleryImages ??= [];
+  save();
+  renderRoomImageEditor(room);
+});
+$("gallery-image-files").addEventListener("change", async () => {
+  const input = $("gallery-image-files");
+  const files = [...input.files]; input.value = "";
+  const room = getRoom(selected);
+  if (!files.length) return;
+  if ((room.galleryImages?.length ?? 0) + files.length > 10) {
+    $("gallery-image-status").textContent = "Pro Raum sind höchstens 10 Bilder möglich.";
+    return;
+  }
+  $("gallery-image-status").textContent = "Bilder werden optimiert …";
+  try {
+    for (const file of files) {
+      if (!file.type.startsWith("image/") || file.size > 25000000) throw new Error("Jede Datei muss ein Bild unter 25 MB sein.");
+      const image = await compressGalleryImage(file);
+      image.assetId = crypto.randomUUID(); image.title = ""; image.artist = ""; image.source = "";
+      await galleryAssetPut(image);
+      room.galleryImages ??= []; room.galleryImages.push(image);
+    }
+    await save("Galeriebilder gespeichert. Ergänze Titel, Urheber und ALT-Text.");
+    renderGalleryEditor(room);
+  } catch (error) { $("gallery-image-status").textContent = error.message; }
+});
+async function compressGalleryImage(blob) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    let scale = Math.min(1, 4000 / Math.max(bitmap.width, bitmap.height));
+    for (let attempt = 0; attempt < 12; attempt++) {
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [.9, .82, .74, .66, .58]) {
+        const output = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (output && output.size <= 1950000) {
+          return { data: await new Promise((resolve, reject) => {
+            const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(output);
+          }), width: canvas.width, height: canvas.height, alt: "" };
+        }
+      }
+      scale *= .82;
+    }
+    throw new Error("Das Bild ließ sich nicht auf unter 2 MB komprimieren.");
+  } finally { bitmap.close(); }
+}
+$("gallery-prev").addEventListener("click", () => {
+  const room = getRoom(route.at(-1)); galleryPreviewIndex = (galleryPreviewIndex + (room.galleryImages.length - 1)) % room.galleryImages.length; renderGameGallery(room);
+});
+$("gallery-next").addEventListener("click", () => {
+  const room = getRoom(route.at(-1)); galleryPreviewIndex = (galleryPreviewIndex + 1) % room.galleryImages.length; renderGameGallery(room);
+});
+
 function renderRoomImageEditor(room) {
   renderDungeonReference();
+  const galleryMode = room.imageMode === "gallery";
+  $("room-image-mode").value = galleryMode ? "gallery" : "single";
+  $("single-image-controls").hidden = galleryMode;
+  $("gallery-image-controls").hidden = !galleryMode;
+  renderGalleryEditor(room);
   $("room-art-hint").value = room.artHint ?? "";
   $("room-art-prompt").value = chatGptRoomPrompt(project, room);
   $("room-image-alt").value = room.image?.alt ?? "";
@@ -2289,7 +2510,8 @@ function renderGame(focus = true) {
   $("route").textContent = route.slice(-5).map(id => roomName(getRoom(id))).join(" / ");
   $("game-title").textContent = roomName(room);
   $("game-text").textContent = room.text;
-  showRoomImage($("game-illustration"), room.image);
+  showRoomImage($("game-illustration"), room.imageMode === "gallery" ? null : room.image);
+  renderGameGallery(room);
   $("game-ending").hidden = !room.ending;
   $("game-ending").textContent = room.ending ? "Geschichte beendet" : "";
   $("choices").replaceChildren(...room.exits.map(exit => action(exit.label.trim() || roomName(getRoom(exit.to)), () => {
@@ -2562,26 +2784,30 @@ function mergePublicationHistory(publications, oldArchive) {
   return additions.length;
 }
 
-function recoverEmbeddedPublicationHistory() {
+async function recoverEmbeddedPublicationHistory() {
   // Older importers could leave the history on the story instead of registering it for management.
   if (!Object.hasOwn(project, "publicationHistory")) return;
   try {
     const publications = readImportedHistory(project.publicationHistory);
     mergePublicationHistory(publications, localStorage.getItem(publicationArchiveKey));
     const { publicationHistory, ...story } = project;
-    localStorage.setItem(storageKey, JSON.stringify(story));
+    await saveProjectSnapshot(story);
     project = story;
   } catch (error) {
     status("Veröffentlichungshistorie konnte nicht übernommen werden. " + error.message);
   }
 }
 
-function importDungeonBackup(incoming, publications) {
+async function importDungeonBackup(incoming, publications) {
   if (publishingStory || deletingStory) throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   const oldArchive = publications.length ? localStorage.getItem(publicationArchiveKey) : null;
   const added = mergePublicationHistory(publications, oldArchive);
   try {
-    localStorage.setItem(storageKey, JSON.stringify(incoming));
+    for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
+      if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
+      await galleryAssetPut(image);
+    }
+    await saveProjectSnapshot(incoming);
   } catch (error) {
     if (added) {
       if (oldArchive === null) localStorage.removeItem(publicationArchiveKey);
@@ -2618,11 +2844,11 @@ $("file").addEventListener("change", async () => {
   }
 });
 
-$("confirm-import").addEventListener("click", () => {
+$("confirm-import").addEventListener("click", async () => {
   if (!pendingImport) return;
   try {
     const { incoming, publications } = pendingImport;
-    const added = importDungeonBackup(incoming, publications);
+    const added = await importDungeonBackup(incoming, publications);
     $("import-dialog").close();
     status("Dungeon importiert." + (publications.length
       ? " " + publications.length + (publications.length === 1 ? " Veröffentlichung ist" : " Veröffentlichungen sind") +
@@ -2641,7 +2867,8 @@ $("confirm-import").addEventListener("click", () => {
 });
 $("import-dialog").addEventListener("close", () => { pendingImport = undefined; });
 
-recoverEmbeddedPublicationHistory();
+await recoverEmbeddedPublicationHistory();
 renderEditor();
 loadImageApiStatus();
+})();
 </script></body></html>
