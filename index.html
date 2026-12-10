@@ -41,12 +41,16 @@ label, .panel-head p, .hint, #status { color: var(--muted); font-size: .9rem; }
 label { display: grid; gap: .28rem; }
 .overview > label { flex: 1 1 28rem; min-width: 0; }
 .story { font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 700; line-height: 1.25; width: 100%; resize: none; overflow: hidden; overflow-wrap: anywhere; }
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 1rem; align-items: start; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .panel { border: 1px solid var(--line); border-radius: .95rem; background: #1b1e33; overflow: hidden; min-width: 0; }
 .panel-head { padding: 1rem; border-bottom: 1px solid var(--line); }
 .panel-head p { margin-top: .25rem; }
-.map-scroll { overflow: auto; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; max-height: 67vh; }
+.map-scroll { overflow: auto; height: min(67vh, 720px); min-height: 320px; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
+.map-scroll.panning { cursor: grabbing; user-select: none; }
+#map-canvas { position: relative; flex: none; }
 #map { position: relative; }
+#map-zoom-level { min-width: 3.5rem; text-align: center; align-self: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.map-zoom { display: flex; align-items: center; gap: .3rem; }
 #edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .edge { fill: none; stroke: #8283a7; stroke-width: 1.7; }
 .edge.active { stroke: #d3bfff; stroke-width: 2.4; }
@@ -57,7 +61,9 @@ label { display: grid; gap: .28rem; }
 .node[aria-pressed=true] { border-color: var(--accent); background: #41365f; box-shadow: 0 0 0 2px #c8b7ff33; }
 .connecting .node { cursor: crosshair; }
 .hint { padding: .85rem 1rem; border-top: 1px solid var(--line); }
-.form { padding: 1rem; display: grid; gap: .65rem; }
+.form { padding: 1rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
+.form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: 1 / -1; }
+.form > label.check { align-self: center; }
 .check { display: flex; align-items: center; }
 .check input { width: auto; accent-color: var(--accent); }
 .exit-head { padding: .4rem 0; border: 0; }
@@ -71,7 +77,7 @@ label { display: grid; gap: .28rem; }
 #choices { display: grid; gap: .55rem; margin-bottom: 1.4rem; }
 #choices button { text-align: left; }
 #route { overflow-wrap: anywhere; }
-@media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .form { grid-template-columns: 1fr; } .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: auto; } .map-scroll { height: 58vh; min-height: 260px; } }
 .post-dialog { width: min(60rem, calc(100% - 1.5rem)); max-height: 90dvh; padding: 0; color: inherit; background: #191c30; border: 1px solid var(--line); border-radius: .9rem; }
 .export-download { display: inline-flex; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--accent); text-decoration: none; }
 #export-json { font-family: ui-monospace, monospace; }
@@ -88,6 +94,7 @@ label { display: grid; gap: .28rem; }
 #dungeon-art-settings { margin-bottom: 1rem; padding: .8rem 1rem; }
 .room-image-controls { display: grid; gap: .6rem; padding: .6rem 0; }
 .gallery-item { display:grid; grid-template-columns: 90px minmax(0,1fr); gap:.7rem; padding:.7rem; border:1px solid var(--line); border-radius:.6rem; }
+#gallery-image-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 340px),1fr)); gap:.65rem; }
 .gallery-item img { width:90px; height:90px; object-fit:cover; border-radius:.4rem; }
 .gallery-item-fields { display:grid; gap:.45rem; min-width:0; }
 #game-gallery { display:flex; align-items:center; gap:.6rem; }
@@ -117,13 +124,13 @@ label { display: grid; gap: .28rem; }
 </details>
 <div id="editor" class="workspace">
 <section class="panel" aria-labelledby="map-title">
-<div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
-<div class="map-scroll"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div>
+<div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><div class="map-zoom" aria-label="Kartenzoom"><button id="map-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button><output id="map-zoom-level" aria-live="polite">100%</output><button id="map-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button><button id="map-zoom-fit" type="button" title="Alle Räume einpassen">Einpassen</button></div><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
+<div class="map-scroll" id="map-scroll"><div id="map-canvas"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
 <p class="hint" id="hint"></p>
 </section>
 <section class="panel" aria-labelledby="room-heading">
 <div class="panel-head"><div><h2 id="room-heading">Raum bearbeiten</h2><p id="room-info"></p></div></div>
-<div class="form"><label>Raumname<input id="room-title"></label><label>Raumtext<textarea id="room-text" rows="5"></textarea></label>
+<div class="form"><label>Raumname<input id="room-title"></label><label id="room-text-field">Raumtext<textarea id="room-text" rows="5"></textarea></label>
 <label class="check"><input id="start" type="checkbox"> Als Startraum verwenden</label>
 <label class="check"><input id="ending" type="checkbox"> Als Ende der Geschichte markieren</label>
 <details id="room-illustration-editor">
@@ -455,6 +462,7 @@ async function load() {
 
 let project = await load();
 let selected = project.start;
+let mapZoom = 1;
 let connecting = false;
 let playing = false;
 let route = [];
@@ -2021,11 +2029,55 @@ function edgePath(from, to, exits, index) {
   return "M " + x1 + " " + y1 + " C " + x1 + " " + (y1 + curve) + " " + x2 + " " + (y2 - curve) + " " + x2 + " " + y2;
 }
 
+function mapSize() {
+  return {
+    width: Math.max(760, ...project.rooms.map(room => room.x + 170)),
+    height: Math.max(405, ...project.rooms.map(room => room.y + 84))
+  };
+}
+
+function applyMapZoom(nextZoom, anchorX, anchorY) {
+  const viewport = $("map-scroll");
+  const oldZoom = mapZoom;
+  const centerX = anchorX ?? viewport.scrollLeft + viewport.clientWidth / 2;
+  const centerY = anchorY ?? viewport.scrollTop + viewport.clientHeight / 2;
+  const worldX = centerX / oldZoom;
+  const worldY = centerY / oldZoom;
+  mapZoom = Math.min(2, Math.max(.08, nextZoom));
+  const { width, height } = mapSize();
+  $("map").style.transform = "scale(" + mapZoom + ")";
+  $("map-canvas").style.width = width * mapZoom + "px";
+  $("map-canvas").style.height = height * mapZoom + "px";
+  $("map-zoom-level").textContent = Math.round(mapZoom * 100) + "%";
+  if (anchorX !== undefined && anchorY !== undefined) {
+    viewport.scrollLeft = worldX * mapZoom - anchorX;
+    viewport.scrollTop = worldY * mapZoom - anchorY;
+  }
+}
+
+function fitMap() {
+  const viewport = $("map-scroll");
+  const { width, height } = mapSize();
+  const scale = Math.min(1, (viewport.clientWidth - 36) / width, (viewport.clientHeight - 36) / height);
+  applyMapZoom(scale, 0, 0);
+  viewport.scrollLeft = 0;
+  viewport.scrollTop = 0;
+}
+
+function centerMapOn(room) {
+  const viewport = $("map-scroll");
+  viewport.scrollLeft = (room.x + 72) * mapZoom - viewport.clientWidth / 2;
+  viewport.scrollTop = (room.y + 29) * mapZoom - viewport.clientHeight / 2;
+}
+
 function renderEdges() {
-  const width = Math.max(760, ...project.rooms.map(room => room.x + 170));
-  const height = Math.max(405, ...project.rooms.map(room => room.y + 84));
+  const { width, height } = mapSize();
   $("map").style.width = width + "px";
   $("map").style.height = height + "px";
+  $("map").style.transform = "scale(" + mapZoom + ")";
+  $("map-canvas").style.width = width * mapZoom + "px";
+  $("map-canvas").style.height = height * mapZoom + "px";
+  $("map-zoom-level").textContent = Math.round(mapZoom * 100) + "%";
   const defs = svg("defs", {});
   const colors = { normal: "#8283a7", active: "#d3bfff", inbound: "#84ccd0" };
   for (const [name, color] of Object.entries(colors)) {
@@ -2067,6 +2119,7 @@ function renderMap() {
         selected = room.id;
       }
       renderEditor();
+      centerMapOn(room);
     });
     button.className = "node";
     button.dataset.room = room.id;
@@ -2098,8 +2151,8 @@ function addDrag(button, room) {
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
-    room.x = Math.min(maxCoordinate, Math.max(0, drag.left + dx));
-    room.y = Math.min(maxCoordinate, Math.max(0, drag.top + dy));
+    room.x = Math.min(maxCoordinate, Math.max(0, drag.left + dx / mapZoom));
+    room.y = Math.min(maxCoordinate, Math.max(0, drag.top + dy / mapZoom));
     button.style.left = room.x + "px";
     button.style.top = room.y + "px";
     renderEdges();
@@ -2808,6 +2861,38 @@ $("ending").addEventListener("change", () => {
   renderMap();
 });
 $("connect").addEventListener("click", () => { connecting = !connecting; renderMap(); });
+$("map-zoom-in").addEventListener("click", () => applyMapZoom(mapZoom * 1.2));
+$("map-zoom-out").addEventListener("click", () => applyMapZoom(mapZoom / 1.2));
+$("map-zoom-fit").addEventListener("click", fitMap);
+$("map-scroll").addEventListener("wheel", event => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  const bounds = $("map-scroll").getBoundingClientRect();
+  const anchorX = $("map-scroll").scrollLeft + event.clientX - bounds.left;
+  const anchorY = $("map-scroll").scrollTop + event.clientY - bounds.top;
+  applyMapZoom(mapZoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1), anchorX, anchorY);
+}, { passive: false });
+let mapPan;
+$("map-scroll").addEventListener("pointerdown", event => {
+  if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest?.(".node")) return;
+  mapPan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: $("map-scroll").scrollLeft, top: $("map-scroll").scrollTop };
+  $("map-scroll").setPointerCapture(event.pointerId);
+  $("map-scroll").classList.add("panning");
+  event.preventDefault();
+});
+$("map-scroll").addEventListener("pointermove", event => {
+  if (mapPan?.id !== event.pointerId) return;
+  $("map-scroll").scrollLeft = mapPan.left - (event.clientX - mapPan.x);
+  $("map-scroll").scrollTop = mapPan.top - (event.clientY - mapPan.y);
+});
+function finishMapPan(event) {
+  if (mapPan?.id !== event.pointerId) return;
+  mapPan = undefined;
+  $("map-scroll").classList.remove("panning");
+  if ($("map-scroll").hasPointerCapture(event.pointerId)) $("map-scroll").releasePointerCapture(event.pointerId);
+}
+$("map-scroll").addEventListener("pointerup", finishMapPan);
+$("map-scroll").addEventListener("pointercancel", finishMapPan);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && connecting) {
     connecting = false;
@@ -2827,7 +2912,7 @@ $("add").addEventListener("click", () => {
   connecting = false;
   save();
   renderEditor();
-  [...$("nodes").children].find(node => node.dataset.room === selected).scrollIntoView({ block: "nearest", inline: "nearest" });
+  centerMapOn(room);
   $("room-title").focus();
   $("room-title").select();
 });
@@ -3051,6 +3136,7 @@ async function importDungeonBackup(incoming, publications) {
   project = incoming;
   selected = project.start;
   setPreview(false);
+  fitMap();
   return added;
 }
 
@@ -3102,6 +3188,7 @@ $("import-dialog").addEventListener("close", () => { pendingImport = undefined; 
 
 await recoverEmbeddedPublicationHistory();
 renderEditor();
+fitMap();
 loadImageApiStatus();
 })();
 </script></body></html>
