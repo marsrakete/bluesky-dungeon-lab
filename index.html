@@ -171,7 +171,7 @@ label { display: grid; gap: .28rem; }
 <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-heading">
 <div class="panel-head"><div><h2 id="post-heading">Bluesky-Vorschau</h2><p id="post-count"></p></div><form method="dialog"><button autofocus>Schließen</button></form></div>
 <div class="post-intro">
-<p>Die Links öffnen die Zielräume hier in der Vorschau. Die Post-Adressen und CIDs im Entwurf sind Platzhalter.</p>
+<p>Raum- und Werkverzeichnis-Links öffnen die Vorschaukarten. Quellenlinks führen zu den Originalwerken. Post-Adressen und CIDs im Entwurf sind Platzhalter.</p>
 </div>
 <div id="post-cards" class="post-grid"></div>
 </dialog>
@@ -530,6 +530,45 @@ function postDetails(record) {
   return [count, details];
 }
 
+function utf8OffsetToIndex(text, byteOffset) {
+  let bytes = 0;
+  let index = 0;
+  for (const point of text) {
+    if (bytes >= byteOffset) return index;
+    bytes += postEncoder.encode(point).length;
+    index += point.length;
+  }
+  return text.length;
+}
+
+function appendFacetedPostText(container, record, previewTargets = new Map()) {
+  const facets = (record.facets ?? []).flatMap(facet => (facet.features ?? [])
+    .filter(feature => feature.$type === "app.bsky.richtext.facet#link")
+    .map(feature => ({ ...facet.index, uri: feature.uri })))
+    .sort((a, b) => a.byteStart - b.byteStart);
+  const fragment = document.createDocumentFragment();
+  let cursor = 0;
+  for (const facet of facets) {
+    const start = utf8OffsetToIndex(record.text, facet.byteStart);
+    const end = utf8OffsetToIndex(record.text, facet.byteEnd);
+    if (start < cursor || end <= start) continue;
+    fragment.append(document.createTextNode(record.text.slice(cursor, start)));
+    const link = element("a", record.text.slice(start, end));
+    link.className = "post-link";
+    const localTarget = previewTargets.get(facet.uri);
+    if (localTarget !== undefined) link.href = "#" + (typeof localTarget === "number" ? "post-card-" + localTarget : localTarget);
+    else {
+      link.href = facet.uri;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    fragment.append(link);
+    cursor = end;
+  }
+  fragment.append(document.createTextNode(record.text.slice(cursor)));
+  container.append(fragment);
+}
+
 const defaultPublicationAccount = {
   handle: "dungeonlab.bsky.social",
   did: "did:plc:zsy7l5koz27jhj6oftwcljx4",
@@ -844,21 +883,61 @@ function mapStorySnapshot(story) {
   };
 }
 
-function appendGalleryCaptions(record, room) {
-  for (const image of (room.imageMode === "gallery" ? room.galleryImages ?? [] : [])) {
-    const title = (image.title ?? "").trim();
+function catalogSourceUrl(image) {
+  try {
+    const url = new URL((image.source ?? "").trim());
+    return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+  } catch { return ""; }
+}
+
+function galleryCatalogRecord(room, entries, links, withMenu) {
+  const shortName = Array.from(postSegmenter.segment(roomName(room)), item => item.segment).slice(0, 90).join("");
+  const record = {
+    $type: postCollection,
+    text: "Werkverzeichnis · " + shortName,
+    createdAt: "<Zeitpunkt der Veröffentlichung>"
+  };
+  for (const { image, index } of entries) {
+    const title = (image.title ?? "").trim() || "Werk " + index;
     const artist = (image.artist ?? "").trim();
-    const source = (image.source ?? "").trim();
-    let sourceUrl;
-    if (source) try { sourceUrl = new URL(source); } catch { sourceUrl = null; }
-    const linkedTitle = title && sourceUrl && ["http:", "https:"].includes(sourceUrl.protocol);
-    if (!title && !artist) continue;
-    record.text += (record.text ? "\n\n" : "") + "🖼️ ";
-    if (linkedTitle) addPostLink(record, title, source, "");
-    else record.text += title;
-    if (artist) record.text += (title ? " — " : "") + artist;
-    if (source && !sourceUrl) record.text += (title || artist ? " — " : "") + source;
+    const source = catalogSourceUrl(image);
+    if (source) addPostLink(record, title, source, "\n");
+    else record.text += "\n" + title;
+    if (artist) record.text += " — " + artist;
   }
+  const body = record.text;
+  const nav = [{ label: "Raum", key: links.roomKey }];
+  if (links.previousKey) nav.push({ label: "Zurück", key: links.previousKey });
+  if (links.nextKey) nav.push({ label: "Weiter", key: links.nextKey });
+  if (withMenu) {
+    nav.push({ label: "Top", key: links.startKey });
+    nav.push({ label: "Map", key: links.mapKey });
+  }
+  record.text += "\n";
+  nav.forEach(({ label, key }, index) => addPostLink(record, label, publicationUrl(key), index ? " | " : ""));
+  return { record, body, nav };
+}
+
+function splitGalleryCatalog(room, withMenu) {
+  const entries = (room.galleryImages ?? []).map((image, index) => ({ image, index: index + 1 }));
+  const chunks = [];
+  let chunk = [];
+  for (const entry of entries) {
+    const candidate = [...chunk, entry];
+    const preview = galleryCatalogRecord(room, candidate, {
+      roomKey: "room", previousKey: "previous", nextKey: "next", startKey: "start", mapKey: "map"
+    }, withMenu);
+    if (chunk.length && measurePost(preview.record.text).overLimit) {
+      chunks.push(chunk);
+      chunk = [entry];
+    } else chunk = candidate;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
+
+function galleryCatalogToken(roomId, part) {
+  return Symbol.for("galleryCatalog:" + roomId + ":" + part);
 }
 
 function planPublication(story, withMenu = false) {
@@ -876,7 +955,19 @@ function planPublication(story, withMenu = false) {
   if (withMenu && !keys.has(mapId)) keys.set(mapId, nextPublicationKey());
   const mapKey = keys.get(mapId);
   const startKey = keys.get(story.start);
-  const planned = posts.map(({ room, reachable }) => {
+  const catalogs = new Map();
+  for (const { room } of posts) {
+    if (room.imageMode !== "gallery" || !room.galleryImages?.length) continue;
+    const chunks = splitGalleryCatalog(room, withMenu);
+    const catalogKeys = chunks.map((_, part) => {
+      const token = galleryCatalogToken(room.id, part);
+      if (!keys.has(token)) keys.set(token, nextPublicationKey());
+      return keys.get(token);
+    });
+    catalogs.set(room.id, { chunks, keys: catalogKeys });
+  }
+  const planned = [];
+  for (const { room, reachable } of posts) {
     const key = keys.get(room.id);
     const record = {
       $type: postCollection,
@@ -895,9 +986,10 @@ function planPublication(story, withMenu = false) {
       }];
     }
     if (room.text.trim()) record.text += "\n\n" + room.text.trim();
-    appendGalleryCaptions(record, room);
     if (room.ending) record.text += "\n\nGeschichte beendet";
     const body = record.text;
+    const catalog = catalogs.get(room.id);
+    if (catalog) addPostLink(record, "Werke ↗", publicationUrl(catalog.keys[0]), "\n\n");
     if (room.exits.length) record.text += "\n";
     const exits = room.exits.map(exit => {
       const target = rooms.get(exit.to);
@@ -913,13 +1005,34 @@ function planPublication(story, withMenu = false) {
     }
     const { id, title, ending, image, imageMode, galleryImages } = room;
     const gallery = (galleryImages ?? []).map(({ assetId, title: workTitle, artist, source, alt, width, height }) => ({ assetId, title: workTitle, artist, source, alt, width, height }));
-    return { room: { id, title, ending, image, imageMode, galleryImages: gallery }, reachable, key, body, exits, record };
-  });
+    const mainPost = { room: { id, title, ending, image, imageMode, galleryImages: gallery }, reachable, key, body, exits, record,
+      catalogLinks: catalog ? [{ label: "Werke ↗", targetKey: catalog.keys[0], targetName: "Werkverzeichnis · " + roomName(room) }] : [] };
+    const roomCatalogPosts = [];
+    if (catalog) for (const [part, entries] of catalog.chunks.entries()) {
+      const catalogKey = catalog.keys[part];
+      const { record: catalogRecord, body: catalogBody, nav } = galleryCatalogRecord(room, entries, {
+        roomKey: key,
+        previousKey: part > 0 ? catalog.keys[part - 1] : undefined,
+        nextKey: part + 1 < catalog.keys.length ? catalog.keys[part + 1] : undefined,
+        startKey, mapKey
+      }, withMenu);
+      roomCatalogPosts.push({
+        room: { title: "Werkverzeichnis · " + roomName(room) }, reachable, key: catalogKey,
+        body: catalogBody, exits: [], catalogLinks: nav.map(({ label, key: targetKey }) => ({
+          label, targetKey,
+          targetName: targetKey === catalogKey ? "Werkverzeichnis" : targetKey === key ? roomName(room) : "Werkverzeichnis"
+        })).filter(({ label }) => label !== "Top" && label !== "Map"),
+        record: catalogRecord, catalog: true, parentRoomId: room.id, catalogPart: part + 1, catalogParts: catalog.keys.length
+      });
+    }
+    planned.push(...roomCatalogPosts, mainPost);
+  }
   if (withMenu) {
     const body = "Dungeonkarte";
     const record = { $type: postCollection, text: body + "\n", createdAt: "<Zeitpunkt der Veröffentlichung>" };
     addPostLink(record, "Top", publicationUrl(startKey));
-    planned.splice(planned.length - 1, 0, {
+    const startPostIndex = planned.findIndex(post => !post.catalog && post.room.id === story.start);
+    planned.splice(startPostIndex < 0 ? planned.length : startPostIndex, 0, {
       room: { title: body }, reachable: true, key: mapKey, body, map: true, exits: [], record
     });
   }
@@ -944,14 +1057,16 @@ function renderPublicationPreview() {
   $("new-publication").classList.toggle("primary", !!removalComplete);
   $("publish-story").hidden = !!(complete || removalStarted || removalComplete);
   $("publish-story").textContent = saved ? "Unterbrochene Veröffentlichung fortsetzen" : "Diesen Plan veröffentlichen";
-  $("publication-count").textContent = posts.length + (posts.length === 1 ? " Hauptpost" : " Hauptposts") +
+  const catalogCount = posts.filter(post => post.catalog).length;
+  $("publication-count").textContent = posts.length + (posts.length === 1 ? " Post" : " Posts") +
+    (catalogCount ? " · einschließlich " + catalogCount + (catalogCount === 1 ? " Werkverzeichnis-Post" : " Werkverzeichnis-Posts") : "") +
     " für „" + (title.trim() || "Unbenannte Geschichte") + "“";
   const warnings = [];
   const oversized = posts.filter(({ record }) => measurePost(record.text).overLimit).length;
-  const unreachable = posts.filter(post => !post.reachable).length;
-  const missingAlt = posts.filter(({ room }) => room.imageMode === "gallery"
+  const unreachable = posts.filter(post => !post.catalog && !post.map && !post.reachable).length;
+  const missingAlt = posts.filter(({ room, catalog }) => !catalog && (room.imageMode === "gallery"
     ? !room.galleryImages?.length || room.galleryImages.some(image => !image.alt.trim())
-    : room.image && !room.image.alt.trim()).length;
+    : room.image && !room.image.alt.trim())).length;
   $("publish-story").disabled = publishingStory || deletingStory || !!complete || !!removalStarted || !!removalComplete || oversized > 0 || missingAlt > 0;
   if (missingAlt) warnings.push(missingAlt + (missingAlt === 1 ? " Raumbild braucht" : " Raumbilder brauchen") + " noch ALT-Text.");
   if (removalComplete) warnings.push("Diese Veröffentlichung wurde gelöscht. Du kannst einen neuen Plan mit neuen Post-Adressen für den Dungeon aus dem Editor vorbereiten.");
@@ -962,31 +1077,22 @@ function renderPublicationPreview() {
   const status = $("publication-status");
   status.textContent = warnings.join(" ");
   status.hidden = !warnings.length;
-  $("publication-cards").replaceChildren(...posts.map(({ room, reachable, key, body, exits, record, map }, index) => {
+  const publicationTargets = new Map(posts.map(post => [publicationUrl(post.key), "publication-" + post.key]));
+  $("publication-cards").replaceChildren(...posts.map(({ room, reachable, key, body, exits, catalogLinks = [], catalog, catalogPart, catalogParts, record, map }, index) => {
     const card = element("li");
     card.id = "publication-" + key;
     card.className = "post-card";
     card.tabIndex = -1;
     const markers = [(index + 1) + ". " + roomName(room)];
+    if (catalog) markers.push("Werkverzeichnis" + (catalogParts > 1 ? " · Teil " + catalogPart + " / " + catalogParts : ""));
     if (room.id && room.id === (displayedPublication.start ?? posts.at(-1).room.id)) markers.push("Startraum");
     if (room.ending) markers.push("Ende");
     if (!reachable) markers.push("Vom Start aus nicht erreichbar");
     const title = element("h3", markers.join(" · "));
-    const text = element("p", body);
+    const text = element("p");
     text.className = "post-text";
+    appendFacetedPostText(text, record, publicationTargets);
     card.append(title, text);
-    for (const { label, targetKey, targetName } of exits) {
-      const line = element("p");
-      const link = element("a", label + " · " + targetName);
-      link.className = "post-link";
-      link.href = "#publication-" + targetKey;
-      link.addEventListener("click", event => {
-        event.preventDefault();
-        $(link.hash.slice(1)).focus();
-      });
-      line.append(link);
-      card.append(line);
-    }
     if (map) card.append(mapCanvas(displayedPublication.mapStory));
     if (room.imageMode === "gallery") {
       const currentRoom = project.rooms.find(item => item.id === room.id);
@@ -996,23 +1102,6 @@ function renderPublicationPreview() {
         else card.append(element("p", (meta.title || "Galeriebild") + " · Bilddaten werden beim Veröffentlichen aus dem lokalen Speicher geladen."));
       }
     } else if (room.image) appendPostImage(card, room.image);
-    if (displayedPublication.withMenu) {
-      const menu = element("p");
-      const targets = [["Top", posts.at(-1).key]];
-      if (!map) targets.push(["Map", posts.find(post => post.map).key]);
-      for (const [index, [label, targetKey]] of targets.entries()) {
-        if (index) menu.append(document.createTextNode(" | "));
-        const link = element("a", label);
-        link.className = "post-link";
-        link.href = "#publication-" + targetKey;
-        link.addEventListener("click", event => {
-          event.preventDefault();
-          $(link.hash.slice(1)).focus();
-        });
-        menu.append(link);
-      }
-      card.append(menu);
-    }
     const address = element("p", publicationUrl(key));
     address.className = "post-meta";
     card.append(address, ...postDetails(record));
@@ -1933,12 +2022,24 @@ function appendPostImage(card, roomImage) {
 }
 
 function renderPostPreview() {
-  const posts = planPosts(project);
-  const positions = new Map(posts.map(({ room }, index) => [room.id, index]));
+  const plan = planPublication(project, false);
+  const mainByRoom = new Map(plan.filter(post => !post.catalog).map(post => [post.room.id, post]));
+  const catalogsByRoom = new Map();
+  for (const post of plan.filter(item => item.catalog)) {
+    if (!catalogsByRoom.has(post.parentRoomId)) catalogsByRoom.set(post.parentRoomId, []);
+    catalogsByRoom.get(post.parentRoomId).push(post);
+  }
+  const posts = planPosts(project).flatMap(({ room }) => [
+    mainByRoom.get(room.id), ...(catalogsByRoom.get(room.id) ?? [])
+  ]).filter(Boolean);
+  const previewTargets = new Map(posts.map((post, index) => [publicationUrl(post.key), index]));
 
+  const catalogCount = posts.filter(post => post.catalog).length;
   $("post-count").textContent = posts.length + (posts.length === 1 ? " Post-Entwurf" : " Post-Entwürfe") +
+    (catalogCount ? " · " + catalogCount + (catalogCount === 1 ? " Werkverzeichnis-Post" : " Werkverzeichnis-Posts") : "") +
     " für „" + (project.title.trim() || "Unbenannte Geschichte") + "“";
-  $("post-cards").replaceChildren(...posts.map(({ room, reachable }, index) => {
+  $("post-cards").replaceChildren(...posts.map((post, index) => {
+    const { room, reachable, record, catalog } = post;
     const title = roomName(room);
     const card = element("article");
     card.id = "post-card-" + index;
@@ -1946,46 +2047,29 @@ function renderPostPreview() {
     card.tabIndex = -1;
     card.setAttribute("aria-label", title);
     const meta = ["Post " + (index + 1)];
-    const record = { $type: "app.bsky.feed.post", text: title, createdAt: "<Zeitpunkt der Veröffentlichung>" };
-
-    if (room.id === project.start) meta.push("Startraum");
+    if (catalog) {
+      meta.push("Werkverzeichnis");
+      if (post.catalogParts > 1) meta.push("Teil " + post.catalogPart + " / " + post.catalogParts);
+    }
+    if (!catalog && room.id === project.start) meta.push("Startraum");
     if (room.ending) meta.push("Ende");
     if (!reachable) meta.push("Vom Start aus nicht erreichbar");
     const header = element("p", meta.join(" · "));
     header.className = "post-meta";
     const body = element("p");
     body.className = "post-text";
-    if (room.text.trim()) record.text += "\n\n" + room.text.trim();
-    appendGalleryCaptions(record, room);
-    body.textContent = record.text;
+    appendFacetedPostText(body, record, previewTargets);
     card.append(header, body);
 
-    if (room.exits.length) record.text += "\n";
-    for (const exit of room.exits) {
-      const label = exit.label.trim() || roomName(getRoom(exit.to));
-      const target = positions.get(exit.to);
-      addPostLink(record, label, "<Bluesky-URL von Post " + (target + 1) + ">");
-      const link = element("a", label);
-      link.className = "post-link";
-      link.href = "#post-card-" + target;
-      link.title = "Zu „" + roomName(getRoom(exit.to)) + "“";
-      link.addEventListener("click", event => {
-        event.preventDefault();
-        $(link.hash.slice(1)).focus();
-      });
-      const line = element("p");
-      line.append(link);
-      card.append(line);
-    }
-
-    if (room.imageMode === "gallery") {
-      for (const image of room.galleryImages ?? []) appendPostImage(card, { data: image.data, alt: image.alt, width: image.width, height: image.height });
-      if (room.galleryImages?.length) record.embed = room.galleryImages.length > 4
-        ? { $type: "app.bsky.embed.gallery", items: room.galleryImages.map(image => ({ $type: "app.bsky.embed.gallery#image", alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) }
-        : { $type: "app.bsky.embed.images", images: room.galleryImages.map(image => ({ alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) };
-    } else if (room.image) {
-      appendPostImage(card, room.image);
-      record.embed = imageEmbed("<Bild-Blob nach dem Upload>", room.image.alt, room.image.width, room.image.height);
+    const sourceRoom = !catalog && project.rooms.find(item => item.id === room.id);
+    if (sourceRoom?.imageMode === "gallery") {
+      for (const image of sourceRoom.galleryImages ?? []) appendPostImage(card, image);
+      if (sourceRoom.galleryImages?.length) record.embed = sourceRoom.galleryImages.length > 4
+        ? { $type: "app.bsky.embed.gallery", items: sourceRoom.galleryImages.map(image => ({ $type: "app.bsky.embed.gallery#image", alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) }
+        : { $type: "app.bsky.embed.images", images: sourceRoom.galleryImages.map(image => ({ alt: image.alt, aspectRatio: { width: image.width, height: image.height } })) };
+    } else if (sourceRoom?.image) {
+      appendPostImage(card, sourceRoom.image);
+      record.embed = imageEmbed("<Bild-Blob nach dem Upload>", sourceRoom.image.alt, sourceRoom.image.width, sourceRoom.image.height);
     }
     card.append(...postDetails(record));
     return card;
