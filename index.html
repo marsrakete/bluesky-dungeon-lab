@@ -837,16 +837,15 @@ function appendGalleryCaptions(record, room) {
     const title = (image.title ?? "").trim();
     const artist = (image.artist ?? "").trim();
     const source = (image.source ?? "").trim();
-    const caption = [title, artist].filter(Boolean).join(" — ");
-    if (caption) record.text += (record.text ? "\n\n" : "") + "🖼️ " + caption;
-    if (!source) continue;
     let sourceUrl;
-    try { sourceUrl = new URL(source); } catch { sourceUrl = null; }
-    if (sourceUrl && ["http:", "https:"].includes(sourceUrl.protocol)) {
-      addPostLink(record, "Quelle", source, "\n");
-    } else {
-      record.text += (record.text ? "\n" : "") + "Quelle: " + source;
-    }
+    if (source) try { sourceUrl = new URL(source); } catch { sourceUrl = null; }
+    const linkedTitle = title && sourceUrl && ["http:", "https:"].includes(sourceUrl.protocol);
+    if (!title && !artist) continue;
+    record.text += (record.text ? "\n\n" : "") + "🖼️ ";
+    if (linkedTitle) addPostLink(record, title, source, "");
+    else record.text += title;
+    if (artist) record.text += (title ? " — " : "") + artist;
+    if (source && !sourceUrl) record.text += (title || artist ? " — " : "") + source;
   }
 }
 
