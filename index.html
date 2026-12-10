@@ -629,7 +629,7 @@ $("account-form").addEventListener("submit", async event => {
       $("publication-progress").hidden = true;
       $("publication-log").replaceChildren();
       $("publication-log").hidden = true;
-      recoverEmbeddedPublicationHistory();
+      await recoverEmbeddedPublicationHistory();
     }
     status.textContent = "Konto @" + account.handle + " ist eingerichtet.";
   } catch (error) {
@@ -794,9 +794,9 @@ function mapStorySnapshot(story) {
 
 function galleryCaptionLines(room) {
   return (room.imageMode === "gallery" ? room.galleryImages ?? [] : []).map(image => {
-    const title = image.title.trim();
-    const artist = image.artist.trim();
-    const source = image.source.trim();
+    const title = (image.title ?? "").trim();
+    const artist = (image.artist ?? "").trim();
+    const source = (image.source ?? "").trim();
     const caption = [title, artist].filter(Boolean).join(" — ");
     return [caption && "🖼️ " + caption, source && "Quelle: " + source].filter(Boolean).join("\n");
   }).filter(Boolean).join("\n\n");
