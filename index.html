@@ -1086,14 +1086,49 @@ function planPublication(story, withMenu = false) {
   return planned;
 }
 
+const publicationTextFormatRevision = 2;
+function refreshUnstartedPublicationDraft(saved) {
+  const placeholder = "<Zeitpunkt der Veröffentlichung>";
+  if (!saved || saved.textFormatRevision >= publicationTextFormatRevision || saved.complete ||
+      saved.removalStarted || saved.removalComplete || !Array.isArray(saved.posts) || !saved.posts.length ||
+      saved.title !== project.title || saved.start !== project.start ||
+      saved.posts.some(post => post.record?.createdAt !== placeholder || post.receipt || post.removed)) return null;
+  const savedRooms = saved.posts.filter(post => !post.catalog && !post.map);
+  if (savedRooms.length !== project.rooms.length || !project.rooms.every(room =>
+    savedRooms.some(post => post.room?.id === room.id && post.room.title === room.title))) return null;
+  const keys = new Map();
+  for (const post of saved.posts) {
+    if (post.map) keys.set(Symbol.for("publicationMap"), post.key);
+    else if (post.catalog) keys.set(galleryCatalogToken(post.parentRoomId, post.catalogPart - 1), post.key);
+    else if (post.room?.id) keys.set(post.room.id, post.key);
+  }
+  publicationKeys.set(project, keys);
+  return {
+    ...saved, textFormatRevision: publicationTextFormatRevision,
+    title: project.title, start: project.start,
+    mapStory: saved.withMenu ? mapStorySnapshot(project) : undefined,
+    posts: planPublication(project, !!saved.withMenu)
+  };
+}
+
 function renderPublicationPreview() {
   $("publication-account-note").textContent = "Eigenständige Hauptposts für @" + publicationAccount.handle +
     ". Die eingeplanten Zieladressen werden mit der Veröffentlichung erreichbar.";
-  const saved = localStorage.getItem(publicationStorageKey);
-  displayedPublication = saved ? JSON.parse(saved) : {
+  let saved = localStorage.getItem(publicationStorageKey);
+  let refreshedSavedPlan = false;
+  if (saved) {
+    saved = JSON.parse(saved);
+    const refreshed = refreshUnstartedPublicationDraft(saved);
+    if (refreshed) {
+      saved = refreshed;
+      localStorage.setItem(publicationStorageKey, JSON.stringify(saved));
+      refreshedSavedPlan = true;
+    }
+  }
+  displayedPublication = saved ?? {
     title: project.title, start: project.start, withMenu: menuEnabled,
     mapStory: menuEnabled ? mapStorySnapshot(project) : undefined,
-    posts: planPublication(project, menuEnabled)
+    posts: planPublication(project, menuEnabled), textFormatRevision: publicationTextFormatRevision
   };
   $("manage-publication").hidden = !saved || !!displayedPublication.removalComplete;
   $("publication-menu").checked = !!displayedPublication.withMenu;
@@ -1109,6 +1144,7 @@ function renderPublicationPreview() {
     (catalogCount ? " · einschließlich " + catalogCount + (catalogCount === 1 ? " Werkverzeichnis-Post" : " Werkverzeichnis-Posts") : "") +
     " für „" + (title.trim() || "Unbenannte Geschichte") + "“";
   const warnings = [];
+  if (refreshedSavedPlan) warnings.push("Der noch unveröffentlichte Plan wurde mit dem aktuellen Editorstand erneuert.");
   const oversized = posts.filter(({ record }) => measurePost(record.text).overLimit).length;
   const unreachable = posts.filter(post => !post.catalog && !post.map && !post.reachable).length;
   const missingAlt = posts.filter(({ room, catalog }) => !catalog && (room.imageMode === "gallery"
