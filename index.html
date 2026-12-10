@@ -603,7 +603,7 @@ $("account-forget").addEventListener("click", () => {
 $("account-form").addEventListener("submit", async event => {
   event.preventDefault();
   const status = $("account-status");
-  if (savingAccount || publishingStory || deletingStory || publishingCatalog) {
+  if (savingAccount || discoveryController || publishingStory || deletingStory || publishingCatalog) {
     status.textContent = "Warte, bis die laufende Bluesky-Aktion beendet ist.";
     return;
   }
@@ -1536,6 +1536,7 @@ async function discoverPostsFromLink() {
   $("delete-remote").disabled = true;
   $("cancel-discovery").hidden = false;
   const status = $("discovery-status");
+  status.textContent = "Suche wird vorbereitet …";
   const visited = new Set();
   const pending = [];
   let unavailable = 0;
@@ -1808,7 +1809,7 @@ $("cancel-delete-posts").addEventListener("click", () => finishDeletionConfirmat
 $("delete-posts").addEventListener("submit", async event => {
   event.preventDefault();
   const entry = deleteOptions.find(({ plan }) => plan.posts.at(-1).key === $("delete-plan").value);
-  if (!entry || savingAccount || publishingCatalog || publishingStory || deletingStory) return;
+  if (!entry || savingAccount || discoveryController || publishingCatalog || publishingStory || deletingStory) return;
   const status = $("delete-result");
   const credential = publicationPassword();
   if (!credential) {
