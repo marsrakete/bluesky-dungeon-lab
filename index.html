@@ -401,20 +401,24 @@ async function save(message = "In diesem Browser gespeichert") {
 }
 
 async function load() {
+  const saved = localStorage.getItem(storageKey);
+  if (!saved) return structuredClone(example);
   try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const loaded = validate(JSON.parse(saved));
-      for (const room of loaded.rooms) for (const image of room.galleryImages ?? []) {
-        if (!image.data) image.data = await galleryAssetGet(image.assetId);
-        if (!image.data) throw new Error("Galeriebild fehlt im lokalen Speicher: " + (image.title || image.assetId));
+    const loaded = validate(JSON.parse(saved));
+    const missing = [];
+    for (const room of loaded.rooms) for (const image of room.galleryImages ?? []) {
+      if (!image.data) {
+        try { image.data = await galleryAssetGet(image.assetId); }
+        catch { /* Keep the editable project even if this browser cannot read one asset. */ }
       }
-      return loaded;
+      if (!image.data) missing.push(image.title || image.assetId);
     }
+    if (missing.length) status(missing.length + " Galeriebild(er) fehlen im Browserspeicher. Lade ein JSON-Backup mit den Bilddaten, um sie wiederherzustellen.");
+    return loaded;
   } catch (error) {
-    status("Der lokale Stand konnte nicht vollständig geladen werden. " + error.message);
+    status("Der lokale Stand konnte nicht geladen werden. " + error.message);
+    return structuredClone(example);
   }
-  return structuredClone(example);
 }
 
 let project = await load();
@@ -2202,7 +2206,8 @@ function renderGalleryEditor(room) {
     const card = element("div");
     card.className = "gallery-item";
     const thumbnail = element("img");
-    thumbnail.src = image.data;
+    if (image.data) thumbnail.src = image.data;
+    else thumbnail.hidden = true;
     thumbnail.alt = image.alt || image.title || "Galeriebild " + (index + 1);
     const fields = element("div");
     fields.className = "gallery-item-fields";
