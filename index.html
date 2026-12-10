@@ -832,14 +832,22 @@ function mapStorySnapshot(story) {
   };
 }
 
-function galleryCaptionLines(room) {
-  return (room.imageMode === "gallery" ? room.galleryImages ?? [] : []).map(image => {
+function appendGalleryCaptions(record, room) {
+  for (const image of (room.imageMode === "gallery" ? room.galleryImages ?? [] : [])) {
     const title = (image.title ?? "").trim();
     const artist = (image.artist ?? "").trim();
     const source = (image.source ?? "").trim();
     const caption = [title, artist].filter(Boolean).join(" — ");
-    return [caption && "🖼️ " + caption, source && "Quelle: " + source].filter(Boolean).join("\n");
-  }).filter(Boolean).join("\n\n");
+    if (caption) record.text += (record.text ? "\n\n" : "") + "🖼️ " + caption;
+    if (!source) continue;
+    let sourceUrl;
+    try { sourceUrl = new URL(source); } catch { sourceUrl = null; }
+    if (sourceUrl && ["http:", "https:"].includes(sourceUrl.protocol)) {
+      addPostLink(record, "Quelle", source, "\n");
+    } else {
+      record.text += (record.text ? "\n" : "") + "Quelle: " + source;
+    }
+  }
 }
 
 function planPublication(story, withMenu = false) {
@@ -876,8 +884,7 @@ function planPublication(story, withMenu = false) {
       }];
     }
     if (room.text.trim()) record.text += "\n\n" + room.text.trim();
-    const captions = galleryCaptionLines(room);
-    if (captions) record.text += "\n\n" + captions;
+    appendGalleryCaptions(record, room);
     if (room.ending) record.text += "\n\nGeschichte beendet";
     const body = record.text;
     if (room.exits.length) record.text += "\n";
@@ -1938,8 +1945,7 @@ function renderPostPreview() {
     const body = element("p");
     body.className = "post-text";
     if (room.text.trim()) record.text += "\n\n" + room.text.trim();
-    const captions = galleryCaptionLines(room);
-    if (captions) record.text += "\n\n" + captions;
+    appendGalleryCaptions(record, room);
     body.textContent = record.text;
     card.append(header, body);
 
