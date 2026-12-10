@@ -260,6 +260,17 @@ label { display: grid; gap: .28rem; }
 <dialog id="catalog-dialog" class="post-dialog" aria-labelledby="catalog-heading">
 <div class="panel-head"><h2 id="catalog-heading">Dungeon-Übersicht</h2><form method="dialog"><button autofocus>Schließen</button></form></div>
 <div class="post-intro">
+<details id="catalog-preferences" class="post-card">
+<summary>Einstellungen für die angeheftete Übersicht</summary>
+<div class="form">
+<label>Bezeichnung (Einzahl)<input id="catalog-name-singular" maxlength="48" placeholder="Dungeon"></label>
+<label>Bezeichnung (Mehrzahl)<input id="catalog-name-plural" maxlength="48" placeholder="Dungeons"></label>
+<label>Emoji für die Einträge<input id="catalog-emoji" maxlength="16" placeholder="🏰"></label>
+<p class="post-meta">Die Überschrift wird daraus gebildet, z. B. „Abenteuer-Übersicht · 1 Abenteuer“. Das Emoji erscheint vor jedem verlinkten Titel.</p>
+<div class="actions"><button id="save-catalog-preferences" type="button">Einstellungen speichern</button></div>
+<p id="catalog-preferences-status" role="status"></p>
+</div>
+</details>
 <p id="catalog-note"></p>
 <div id="catalog-draft" class="post-card" hidden>
 <div id="catalog-links"></div>
@@ -754,6 +765,8 @@ $("account-form").addEventListener("submit", async event => {
       publicationStorageKey = accountStorageKey("bluesky-dungeon-lab-publication-v1");
       publicationArchiveKey = accountStorageKey("bluesky-dungeon-lab-publication-archive-v1");
       catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
+      catalogPreferencesKey = accountStorageKey("bluesky-dungeon-lab-catalog-preferences-v1");
+      catalogPreferences = readCatalogPreferences();
       publicationKeys = new WeakMap();
       displayedPublication = displayedCatalog = undefined;
       deleteOptions = [];
@@ -1417,6 +1430,40 @@ function readDeleteOptions() {
 
 let catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
 const catalogHeading = "Dungeon-Übersicht";
+const defaultCatalogPreferences = { singular: "Dungeon", plural: "Dungeons", emoji: "🏰" };
+let catalogPreferencesKey = accountStorageKey("bluesky-dungeon-lab-catalog-preferences-v1");
+function normalizeCatalogPreferences(value) {
+  const word = (candidate, fallback) => typeof candidate === "string"
+    ? candidate.replace(/\s+/g, " ").trim().slice(0, 48) || fallback : fallback;
+  return {
+    singular: word(value?.singular, defaultCatalogPreferences.singular),
+    plural: word(value?.plural, defaultCatalogPreferences.plural),
+    emoji: typeof value?.emoji === "string"
+      ? Array.from(postSegmenter.segment(value.emoji.trim())).slice(0, 2).map(item => item.segment).join("")
+      : defaultCatalogPreferences.emoji
+  };
+}
+function readCatalogPreferences() {
+  try { return normalizeCatalogPreferences(JSON.parse(localStorage.getItem(catalogPreferencesKey) ?? "null")); }
+  catch { return { ...defaultCatalogPreferences }; }
+}
+let catalogPreferences = readCatalogPreferences();
+function renderCatalogPreferenceFields() {
+  $("catalog-name-singular").value = catalogPreferences.singular;
+  $("catalog-name-plural").value = catalogPreferences.plural;
+  $("catalog-emoji").value = catalogPreferences.emoji;
+  $("catalog-preferences-status").textContent = "";
+}
+function catalogCountWord(count) {
+  return count === 1 ? catalogPreferences.singular : catalogPreferences.plural;
+}
+function catalogTitle(count, continuation = false) {
+  return catalogPreferences.singular + "-Übersicht · " + count + " " + catalogCountWord(count) +
+    (continuation ? " (Fortsetzung)" : "");
+}
+function catalogEntryLabel(number, title) {
+  return (catalogPreferences.emoji ? catalogPreferences.emoji + " " : "") + number + " · " + title;
+}
 let displayedCatalog;
 let publishingCatalog = false;
 
@@ -1502,17 +1549,15 @@ function catalogLinks(posts, previous) {
 
 function catalogParts(links) {
   const total = links.length;
-  const dungeonWord = total === 1 ? " Dungeon" : " Dungeons";
   const make = continuation => ({
     links: [], record: { $type: postCollection,
-      text: "🏰 " + (continuation ? "Übersicht · " : "Dungeon-Übersicht · ") + total + dungeonWord +
-        (continuation ? " (Fortsetzung)" : "") + "\n",
+      text: catalogTitle(total, continuation) + "\n",
       createdAt: "<Zeitpunkt der Veröffentlichung>", tags: [catalogTag] }
   });
   const parts = [make(false)];
   for (const [index, link] of links.entries()) {
     const number = String(index + 1).padStart(String(total).length, "0");
-    const label = "🏰 " + number + " · " + link.title;
+    const label = catalogEntryLabel(number, link.title);
     let part = parts.at(-1);
     let next = structuredClone(part.record);
     addPostLink(next, label, link.url);
@@ -1535,7 +1580,7 @@ function showCatalog() {
   const numberWidth = String(totalDungeons).length;
   const note = $("catalog-note");
   note.textContent = state.pending
-    ? "Eine begonnene Aktualisierung kann mit diesem Entwurf fortgesetzt werden."
+    ? "Eine begonnene Aktualisierung nutzt ihren gespeicherten Entwurf. Die neuen Einstellungen gelten für die nächste Übersicht."
     : "Die Übersicht enthält Startposts aus dem Bluesky-Konto und bekannte ältere Dungeons.";
   if (!draft.parts[0].links.length) note.textContent = "Es wurden keine Dungeon-Startposts gefunden.";
   else if (previous.managed && previous.posts.length) {
@@ -1544,7 +1589,7 @@ function showCatalog() {
     note.textContent += " Der derzeit angeheftete Beitrag wird abgelöst.";
   }
   $("catalog-draft").hidden = !draft.parts[0].links.length;
-  $("catalog-length").textContent = totalDungeons + (totalDungeons === 1 ? " Dungeon" : " Dungeons") +
+  $("catalog-length").textContent = totalDungeons + " " + catalogCountWord(totalDungeons) +
     " · " + draft.parts.length + (draft.parts.length === 1 ? " Post" : " Posts im Thread");
   $("catalog-links").replaceChildren(...draft.parts.map((part, index) => {
     const section = element("section");
@@ -1552,13 +1597,13 @@ function showCatalog() {
     const first = draft.parts.slice(0, index).reduce((sum, item) => sum + item.links.length, 0);
     const last = first + part.links.length;
     section.append(element("p", "Post " + (index + 1) + " / " + draft.parts.length +
-      " · Dungeons " + String(first + 1).padStart(numberWidth, "0") + "–" +
+      " · " + catalogPreferences.plural + " " + String(first + 1).padStart(numberWidth, "0") + "–" +
       String(last).padStart(numberWidth, "0") + " von " + totalDungeons + " · " + count + " / 300 Zeichen"));
     const list = element("ul");
     for (const [linkIndex, { title, url }] of part.links.entries()) {
       const number = String(first + linkIndex + 1).padStart(numberWidth, "0");
       const row = element("li");
-      const link = element("a", "🏰 " + number + " · " + title);
+      const link = element("a", catalogEntryLabel(number, title));
       link.className = "post-link";
       link.href = url;
       link.target = "_blank";
@@ -1606,7 +1651,27 @@ async function prepareCatalog() {
   }
 }
 
+$("save-catalog-preferences").addEventListener("click", () => {
+  const next = normalizeCatalogPreferences({
+    singular: $("catalog-name-singular").value,
+    plural: $("catalog-name-plural").value,
+    emoji: $("catalog-emoji").value
+  });
+  try {
+    localStorage.setItem(catalogPreferencesKey, JSON.stringify(next));
+    catalogPreferences = next;
+    renderCatalogPreferenceFields();
+    $("catalog-preferences-status").textContent = displayedCatalog?.state?.pending
+      ? "Einstellungen gespeichert. Die begonnene Übersicht behält ihren gespeicherten Entwurf; die neuen Werte gelten für die nächste Übersicht."
+      : "Einstellungen gespeichert. Die Vorschau wird aktualisiert.";
+    prepareCatalog();
+  } catch (error) {
+    $("catalog-preferences-status").textContent = "Einstellungen konnten nicht gespeichert werden. " + error.message;
+  }
+});
+
 $("catalog-preview").addEventListener("click", () => {
+  renderCatalogPreferenceFields();
   $("catalog-result").textContent = "";
   $("catalog-result-link").hidden = true;
   $("catalog-dialog").showModal();
