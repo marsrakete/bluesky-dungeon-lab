@@ -27,6 +27,12 @@ h3 { font-size: 1rem; }
 header, .overview, .panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 header { padding: .9rem clamp(1rem, 3vw, 2.5rem); background: #191c30; border-bottom: 1px solid var(--line); }
 nav, .actions { display: flex; gap: .55rem; flex-wrap: wrap; }
+.project-menu { position: relative; }
+.project-menu > summary { list-style: none; background: #292d48; color: inherit; border: 1px solid var(--line); border-radius: .55rem; padding: .55rem .8rem; cursor: pointer; }
+.project-menu > summary::-webkit-details-marker { display: none; }
+.project-menu[open] > summary { border-color: var(--accent); }
+.project-menu-items { position: absolute; z-index: 20; top: calc(100% + .4rem); right: 0; min-width: 15rem; display: grid; gap: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; background: #191c30; box-shadow: 0 .6rem 1.5rem #0008; }
+.project-menu-items button, .project-menu-items a { width: 100%; text-align: left; white-space: nowrap; }
 #catalog-links ul { list-style: none; display: grid; gap: .45rem; margin: .55rem 0; padding: 0; }
 #catalog-links li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .55rem; background: #1a1e32; overflow-wrap: anywhere; }
 main { max-width: 1540px; margin: auto; padding: 1.2rem clamp(.75rem, 3vw, 2.5rem) 2rem; }
@@ -98,7 +104,7 @@ label { display: grid; gap: .28rem; }
 .post-card pre { white-space: pre-wrap; }
 </style></head>
 <body>
-<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><button id="import">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="post-preview" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><button id="manage-dungeon" aria-haspopup="dialog">Dungeon verwalten</button><button id="account-settings" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary">Vorschau spielen</button></nav></header>
+<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
 <main>
 <div class="overview"><label>Geschichte<textarea id="story" class="story" rows="1" spellcheck="false"></textarea></label><p id="status" role="status"></p></div>
 <details id="dungeon-art-settings" class="panel">
@@ -311,6 +317,19 @@ const example = {
 };
 
 const $ = id => document.getElementById(id);
+const projectMenu = $("project-menu");
+projectMenu.addEventListener("click", event => {
+  if (event.target.closest("button, a")) projectMenu.open = false;
+});
+document.addEventListener("click", event => {
+  if (!projectMenu.contains(event.target)) projectMenu.open = false;
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && projectMenu.open) {
+    projectMenu.open = false;
+    projectMenu.querySelector("summary").focus();
+  }
+});
 const storageKey = "bluesky-dungeon-lab-v1";
 const svgNamespace = "http://www.w3.org/2000/svg";
 const maxCoordinate = 5000;
@@ -395,14 +414,18 @@ async function galleryAssetGet(assetId) {
     request.onerror = () => reject(request.error);
   });
 }
+async function saveProjectSnapshot(snapshot) {
+  for (const room of snapshot.rooms) for (const image of room.galleryImages ?? []) {
+    if (image.data) await galleryAssetPut(image);
+  }
+  const stored = structuredClone(snapshot);
+  for (const room of stored.rooms) for (const image of room.galleryImages ?? []) delete image.data;
+  localStorage.setItem(storageKey, JSON.stringify(stored));
+}
+
 async function save(message = "In diesem Browser gespeichert") {
   try {
-    for (const room of project.rooms) for (const image of room.galleryImages ?? []) {
-      if (image.data) await galleryAssetPut(image);
-    }
-    const stored = structuredClone(project);
-    for (const room of stored.rooms) for (const image of room.galleryImages ?? []) delete image.data;
-    localStorage.setItem(storageKey, JSON.stringify(stored));
+    await saveProjectSnapshot(project);
     status(message);
   } catch (error) {
     status("Galerie konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
@@ -3011,7 +3034,6 @@ async function importDungeonBackup(incoming, publications) {
   try {
     for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
       if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
-      await galleryAssetPut(image);
     }
     await saveProjectSnapshot(incoming);
   } catch (error) {
