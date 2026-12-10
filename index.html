@@ -646,8 +646,11 @@ try {
   }
 } catch {}
 
+function accountStorageKeyForDid(key, did) {
+  return did === defaultPublicationAccount.did ? key : key + ":" + did;
+}
 function accountStorageKey(key) {
-  return publicationAccount.did === defaultPublicationAccount.did ? key : key + ":" + publicationAccount.did;
+  return accountStorageKeyForDid(key, publicationAccount.did);
 }
 
 function savedPassword(account = publicationAccount) {
@@ -3323,13 +3326,14 @@ function publicationHistoryEntry(plan) {
 }
 
 function readImportedHistory(history) {
-  if (history === undefined) return [];
-  if (history?.version !== 1 || history.account !== publicationAccount.did ||
+  if (history === undefined) return { account: publicationAccount.did, publications: [] };
+  if (history?.version !== 1 || typeof history.account !== "string" ||
+      !/^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$/.test(history.account) ||
       !Array.isArray(history.publications)) {
-    throw new Error("Die Veröffentlichungshistorie hat ein unbekanntes Format oder gehört zu einem anderen Konto.");
+    throw new Error("Die Veröffentlichungshistorie hat ein unbekanntes Format oder eine ungültige Konto-ID.");
   }
   const planKeys = new Set();
-  return history.publications.map(plan => {
+  const publications = history.publications.map(plan => {
     if (!plan || typeof plan.title !== "string" || !Array.isArray(plan.posts) || !plan.posts.length) {
       throw new Error("Ein Veröffentlichungsprotokoll ist unvollständig.");
     }
@@ -3343,8 +3347,8 @@ function readImportedHistory(history) {
       }
       keys.add(post.key);
       if (post.receipt) {
-        const uri = "at://" + publicationAccount.did + "/" + postCollection + "/" + post.key;
-        if (post.receipt.uri !== uri || post.receipt.account !== publicationAccount.did ||
+        const uri = "at://" + history.account + "/" + postCollection + "/" + post.key;
+        if (post.receipt.uri !== uri || post.receipt.account !== history.account ||
             typeof post.receipt.cid !== "string" || !post.receipt.cid) {
           throw new Error("Ein Post-Beleg passt nicht zum vorgesehenen Bluesky-Konto.");
         }
@@ -3355,6 +3359,7 @@ function readImportedHistory(history) {
     planKeys.add(planKey);
     return publicationHistoryEntry(plan);
   });
+  return { account: history.account, publications };
 }
 
 function openJsonExport() {
@@ -3433,14 +3438,18 @@ $("copy-json").addEventListener("click", async () => {
 });
 let pendingImport;
 
-function mergePublicationHistory(publications, oldArchive) {
+function mergePublicationHistory(publications, oldArchive, accountDid = publicationAccount.did) {
   if (!publications.length) return 0;
-  const known = new Set(readDeleteOptions().map(({ plan }) => plan.posts.at(-1).key));
+  const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", accountDid);
+  const activeKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-v1", accountDid);
+  const archived = JSON.parse(oldArchive ?? localStorage.getItem(archiveKey) ?? "[]");
+  const active = JSON.parse(localStorage.getItem(activeKey) ?? "null");
+  const known = new Set([
+    ...archived.map(plan => plan.posts?.at(-1)?.key),
+    active?.posts?.at(-1)?.key
+  ].filter(Boolean));
   const additions = publications.filter(plan => !known.has(plan.posts.at(-1).key));
-  if (additions.length) {
-    const archived = JSON.parse(oldArchive ?? "[]");
-    localStorage.setItem(publicationArchiveKey, JSON.stringify([...archived, ...additions]));
-  }
+  if (additions.length) localStorage.setItem(archiveKey, JSON.stringify([...archived, ...additions]));
   return additions.length;
 }
 
@@ -3448,8 +3457,9 @@ async function recoverEmbeddedPublicationHistory() {
   // Older importers could leave the history on the story instead of registering it for management.
   if (!Object.hasOwn(project, "publicationHistory")) return;
   try {
-    const publications = readImportedHistory(project.publicationHistory);
-    mergePublicationHistory(publications, localStorage.getItem(publicationArchiveKey));
+    const history = readImportedHistory(project.publicationHistory);
+    const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", history.account);
+    mergePublicationHistory(history.publications, localStorage.getItem(archiveKey), history.account);
     const { publicationHistory, ...story } = project;
     await saveProjectSnapshot(story);
     project = story;
@@ -3458,10 +3468,11 @@ async function recoverEmbeddedPublicationHistory() {
   }
 }
 
-async function importDungeonBackup(incoming, publications) {
+async function importDungeonBackup(incoming, history) {
   if (publishingStory || deletingStory) throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
-  const oldArchive = publications.length ? localStorage.getItem(publicationArchiveKey) : null;
-  const added = mergePublicationHistory(publications, oldArchive);
+  const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", history.account);
+  const oldArchive = history.publications.length ? localStorage.getItem(archiveKey) : null;
+  const added = mergePublicationHistory(history.publications, oldArchive, history.account);
   try {
     for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
       if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
@@ -3469,8 +3480,8 @@ async function importDungeonBackup(incoming, publications) {
     await saveProjectSnapshot(incoming);
   } catch (error) {
     if (added) {
-      if (oldArchive === null) localStorage.removeItem(publicationArchiveKey);
-      else localStorage.setItem(publicationArchiveKey, oldArchive);
+      if (oldArchive === null) localStorage.removeItem(archiveKey);
+      else localStorage.setItem(archiveKey, oldArchive);
     }
     throw error;
   }
@@ -3489,14 +3500,17 @@ $("file").addEventListener("change", async () => {
   try {
     const { publicationHistory, ...story } = JSON.parse(await file.text());
     const incoming = validate(story);
-    const publications = readImportedHistory(publicationHistory);
-    pendingImport = { incoming, publications };
+    const history = readImportedHistory(publicationHistory);
+    pendingImport = { incoming, history };
     const title = incoming.title.trim() || "Unbenannte Geschichte";
-    $("import-summary").textContent = "„" + title + "“ ersetzt die geöffnete Geschichte. " +
-      (publications.length
-        ? publications.length + (publications.length === 1 ? " Veröffentlichung aus der Datei wird" : " Veröffentlichungen aus der Datei werden") +
-          " mit der vorhandenen Historie zusammengeführt."
-        : "Die Datei enthält keine Veröffentlichungshistorie.");
+    const historyAccountNote = history.publications.length
+      ? history.account === publicationAccount.did
+        ? history.publications.length + (history.publications.length === 1 ? " Veröffentlichung aus der Datei wird" : " Veröffentlichungen aus der Datei werden") +
+          " mit der Historie dieses Kontos zusammengeführt."
+        : history.publications.length + (history.publications.length === 1 ? " Veröffentlichung gehört" : " Veröffentlichungen gehören") +
+          " zu einem anderen Bluesky-Konto und werden getrennt dafür gespeichert. Zum Verwalten musst du dieses Konto unter „Bluesky-Konto“ auswählen."
+      : "Die Datei enthält keine Veröffentlichungshistorie.";
+    $("import-summary").textContent = "„" + title + "“ ersetzt die geöffnete Geschichte. " + historyAccountNote;
     $("import-status").textContent = "";
     $("import-dialog").showModal();
   } catch (error) {
@@ -3507,15 +3521,19 @@ $("file").addEventListener("change", async () => {
 $("confirm-import").addEventListener("click", async () => {
   if (!pendingImport) return;
   try {
-    const { incoming, publications } = pendingImport;
-    const added = await importDungeonBackup(incoming, publications);
+    const { incoming, history } = pendingImport;
+    const added = await importDungeonBackup(incoming, history);
     $("import-dialog").close();
-    status("Dungeon importiert." + (publications.length
-      ? " " + publications.length + (publications.length === 1 ? " Veröffentlichung ist" : " Veröffentlichungen sind") +
-        " unter „Dungeon verwalten“ verfügbar."
+    const sameAccount = history.account === publicationAccount.did;
+    status("Dungeon importiert." + (history.publications.length
+      ? sameAccount
+        ? " " + history.publications.length + (history.publications.length === 1 ? " Veröffentlichung ist" : " Veröffentlichungen sind") +
+          " unter „Dungeon verwalten“ verfügbar."
+        : " " + history.publications.length + (history.publications.length === 1 ? " Veröffentlichung wurde" : " Veröffentlichungen wurden") +
+          " getrennt für das ursprüngliche Konto gespeichert. Wähle dieses Konto unter „Bluesky-Konto“, um sie zu verwalten."
       : " Die Datei enthielt keine Veröffentlichungshistorie."));
-    if (publications.length) {
-      const key = publications[0].posts.at(-1).key;
+    if (history.publications.length && sameAccount) {
+      const key = history.publications[0].posts.at(-1).key;
       const message = added
         ? "Veröffentlichungshistorie aus der JSON-Datei übernommen."
         : "Die Veröffentlichungen aus der JSON-Datei waren bereits vorhanden.";
