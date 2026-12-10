@@ -250,6 +250,10 @@ label { display: grid; gap: .28rem; }
 <dialog id="account-dialog" class="post-dialog" aria-labelledby="account-heading">
 <div class="panel-head"><h2 id="account-heading">Bluesky-Konto</h2><form method="dialog"><button autofocus>Schließen</button></form></div>
 <form id="account-form" class="post-intro">
+<label>Gespeicherte Konten<select id="account-list"></select></label>
+<div class="actions"><button id="activate-account" type="button">Ausgewähltes Konto verwenden</button></div>
+<hr>
+<h3>Konto hinzufügen oder Zugang prüfen</h3>
 <label>Bluesky-Handle<input id="account-handle" type="text" autocomplete="username" required></label>
 <label>Bluesky-App-Passwort<input id="account-password" type="password" autocomplete="off"></label>
 <label class="check"><input id="account-remember" type="checkbox"> App-Passwort in diesem Browser merken (unverschlüsselt)</label>
@@ -334,6 +338,11 @@ label { display: grid; gap: .28rem; }
 <ol id="discovery-results" class="post-meta"></ol>
 <button id="use-discovery-results" class="primary" type="button" hidden>Gefundene Posts zur Löschverwaltung hinzufügen</button>
 </section>
+<details id="publication-history" class="post-intro" open>
+<summary>Veröffentlichungshistorie aller Konten</summary>
+<p class="post-meta">Einträge anderer Konten sind hier nur einsehbar. Zum Prüfen oder Löschen zuerst im Bluesky-Konto-Fenster das passende Konto auswählen.</p>
+<ol id="publication-history-overview" class="post-meta"></ol>
+</details>
 <form id="delete-posts" class="post-intro">
 <h3>Veröffentlichung auf Bluesky löschen</h3>
 <label>Veröffentlichung<select id="delete-plan"></select></label>
@@ -633,18 +642,43 @@ const defaultPublicationAccount = {
 };
 const postCollection = "app.bsky.feed.post";
 const accountSettingsKey = "bluesky-dungeon-lab-account-v1";
+const accountRegistryKey = "bluesky-dungeon-lab-accounts-v1";
 const passwordKey = did => "bluesky-dungeon-lab-app-password:" + did;
 let publicationAccount = defaultPublicationAccount;
 let inMemoryPassword = "";
 let savingAccount = false;
 
+function validPublicationAccount(account) {
+  try {
+    return !!account && typeof account.handle === "string" && typeof account.did === "string" &&
+      typeof account.pds === "string" && new URL(account.pds).protocol === "https:";
+  } catch { return false; }
+}
+
 try {
   const savedAccount = JSON.parse(localStorage.getItem(accountSettingsKey) ?? "null");
-  if (savedAccount && typeof savedAccount.handle === "string" && typeof savedAccount.did === "string" &&
-      typeof savedAccount.pds === "string" && new URL(savedAccount.pds).protocol === "https:") {
+  if (validPublicationAccount(savedAccount)) {
     publicationAccount = savedAccount;
   }
 } catch {}
+
+let registeredPublicationAccounts = [];
+try {
+  const savedAccounts = JSON.parse(localStorage.getItem(accountRegistryKey) ?? "[]");
+  if (Array.isArray(savedAccounts)) registeredPublicationAccounts = savedAccounts.filter(validPublicationAccount);
+} catch {}
+for (const account of [defaultPublicationAccount, publicationAccount]) {
+  if (!registeredPublicationAccounts.some(item => item.did === account.did)) registeredPublicationAccounts.push(account);
+}
+try { localStorage.setItem(accountRegistryKey, JSON.stringify(registeredPublicationAccounts)); } catch {}
+
+function rememberPublicationAccount(account) {
+  registeredPublicationAccounts = [
+    account,
+    ...registeredPublicationAccounts.filter(item => item.did !== account.did)
+  ];
+  localStorage.setItem(accountRegistryKey, JSON.stringify(registeredPublicationAccounts));
+}
 
 function accountStorageKeyForDid(key, did) {
   return did === defaultPublicationAccount.did ? key : key + ":" + did;
@@ -709,6 +743,7 @@ async function resolvePublicationAccount(handle, signal) {
 function openAccountSettings(message = "") {
   const dialog = $("account-dialog");
   if (dialog.open) return;
+  renderAccountChoices();
   $("account-handle").value = publicationAccount.handle;
   $("account-password").value = "";
   $("account-remember").checked = !!savedPassword();
@@ -719,8 +754,64 @@ function openAccountSettings(message = "") {
   dialog.showModal();
 }
 
+function renderAccountChoices() {
+  const select = $("account-list");
+  select.replaceChildren(...registeredPublicationAccounts.map(account => {
+    const option = element("option", "@" + account.handle);
+    option.value = account.did;
+    return option;
+  }));
+  select.value = publicationAccount.did;
+}
+
+async function switchPublicationAccount(account) {
+  if (savingAccount || discoveryController || publishingStory || deletingStory || publishingCatalog) {
+    throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
+  }
+  if (!validPublicationAccount(account)) throw new Error("Dieses Konto ist nicht vollständig gespeichert.");
+  if (account.did === publicationAccount.did) return;
+  publicationAccount = account;
+  inMemoryPassword = "";
+  localStorage.setItem(accountSettingsKey, JSON.stringify(account));
+  publicationStorageKey = accountStorageKey("bluesky-dungeon-lab-publication-v1");
+  publicationArchiveKey = accountStorageKey("bluesky-dungeon-lab-publication-archive-v1");
+  catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
+  catalogPreferencesKey = accountStorageKey("bluesky-dungeon-lab-catalog-preferences-v1");
+  catalogPreferences = readCatalogPreferences();
+  publicationKeys = new WeakMap();
+  displayedPublication = displayedCatalog = undefined;
+  deleteOptions = [];
+  for (const id of ["catalog-dialog", "publication-dialog", "publication-progress-dialog", "manage-dialog"]) {
+    if ($(id).open) $(id).close();
+  }
+  $("publication-result").textContent = "";
+  $("publication-progress").hidden = true;
+  $("publication-log").replaceChildren();
+  $("publication-log").hidden = true;
+  await recoverEmbeddedPublicationHistory();
+  renderAccountChoices();
+  $("account-handle").value = account.handle;
+  $("account-remember").checked = !!savedPassword(account);
+  $("account-forget").hidden = !savedPassword(account);
+  renderDungeonManagement();
+}
+
 $("account-settings").addEventListener("click", () => openAccountSettings());
 $("account-dialog").addEventListener("close", () => { $("account-password").value = ""; });
+$("activate-account").addEventListener("click", async () => {
+  const account = registeredPublicationAccounts.find(item => item.did === $("account-list").value);
+  try {
+    await switchPublicationAccount(account);
+    $("account-status").textContent = "Aktiv ist jetzt @" + publicationAccount.handle +
+      (publicationPassword() ? ". Das App-Passwort ist verfügbar." : ". Für Veröffentlichungen wird das App-Passwort benötigt.");
+  } catch (error) {
+    $("account-status").textContent = error.message;
+  }
+});
+$("account-list").addEventListener("change", () => {
+  const account = registeredPublicationAccounts.find(item => item.did === $("account-list").value);
+  if (account) $("account-status").textContent = "Ausgewählt: @" + account.handle + ". Zum Wechseln auf „Ausgewähltes Konto verwenden“ klicken.";
+});
 $("account-forget").addEventListener("click", () => {
   try {
     localStorage.removeItem(passwordKey(publicationAccount.did));
@@ -758,30 +849,16 @@ $("account-form").addEventListener("submit", async event => {
     await signInToPublicationAccount(password, account);
     if (remember) localStorage.setItem(passwordKey(account.did), password);
     else localStorage.removeItem(passwordKey(account.did));
+    rememberPublicationAccount(account);
     localStorage.setItem(accountSettingsKey, JSON.stringify(account));
     const changed = account.did !== publicationAccount.did;
-    publicationAccount = account;
-    inMemoryPassword = remember ? "" : password;
     $("account-password").value = "";
+    if (changed) await switchPublicationAccount(account);
+    inMemoryPassword = remember ? "" : password;
+    renderAccountChoices();
+    $("account-list").value = publicationAccount.did;
+    $("account-handle").value = publicationAccount.handle;
     $("account-forget").hidden = false;
-    if (changed) {
-      publicationStorageKey = accountStorageKey("bluesky-dungeon-lab-publication-v1");
-      publicationArchiveKey = accountStorageKey("bluesky-dungeon-lab-publication-archive-v1");
-      catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
-      catalogPreferencesKey = accountStorageKey("bluesky-dungeon-lab-catalog-preferences-v1");
-      catalogPreferences = readCatalogPreferences();
-      publicationKeys = new WeakMap();
-      displayedPublication = displayedCatalog = undefined;
-      deleteOptions = [];
-      for (const id of ["catalog-dialog", "publication-dialog", "publication-progress-dialog", "manage-dialog"]) {
-        if ($(id).open) $(id).close();
-      }
-      $("publication-result").textContent = "";
-      $("publication-progress").hidden = true;
-      $("publication-log").replaceChildren();
-      $("publication-log").hidden = true;
-      await recoverEmbeddedPublicationHistory();
-    }
     status.textContent = "Konto @" + account.handle + " ist eingerichtet.";
   } catch (error) {
     status.textContent = error.message;
@@ -1431,6 +1508,63 @@ function readDeleteOptions() {
   return [...byKey.values()].reverse();
 }
 
+function readAllPublicationHistories() {
+  const activeBase = "bluesky-dungeon-lab-publication-v1";
+  const archiveBase = "bluesky-dungeon-lab-publication-archive-v1";
+  const dids = new Set(registeredPublicationAccounts.map(account => account.did));
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    for (const prefix of [activeBase + ":", archiveBase + ":"]) {
+      if (key?.startsWith(prefix)) dids.add(key.slice(prefix.length));
+    }
+  }
+  const histories = [];
+  for (const did of dids) {
+    const activeKey = accountStorageKeyForDid(activeBase, did);
+    const archiveKey = accountStorageKeyForDid(archiveBase, did);
+    const plans = new Map();
+    try {
+      const active = JSON.parse(localStorage.getItem(activeKey) ?? "null");
+      if (active?.posts?.length) plans.set(active.posts.at(-1).key, active);
+    } catch {}
+    try {
+      const archived = JSON.parse(localStorage.getItem(archiveKey) ?? "[]");
+      if (Array.isArray(archived)) for (const plan of archived) {
+        if (plan?.posts?.length) plans.set(plan.posts.at(-1).key, plan);
+      }
+    } catch {}
+    for (const plan of plans.values()) histories.push({ did, plan });
+  }
+  return histories.sort((a, b) =>
+    String(b.plan.posts?.[0]?.record?.createdAt ?? "").localeCompare(String(a.plan.posts?.[0]?.record?.createdAt ?? "")));
+}
+
+function renderPublicationHistoryOverview() {
+  const list = $("publication-history-overview");
+  const histories = readAllPublicationHistories();
+  list.replaceChildren();
+  if (!histories.length) {
+    list.append(element("li", "Noch keine Veröffentlichungshistorie in diesem Browser gespeichert."));
+    return;
+  }
+  for (const { did, plan } of histories) {
+    const row = element("li");
+    const account = registeredPublicationAccounts.find(item => item.did === did);
+    const current = did === publicationAccount.did;
+    const title = plan.title?.trim() || "Unbenannte Geschichte";
+    const root = plan.posts.at(-1);
+    const date = plan.posts[0]?.record?.createdAt?.slice(0, 10) || "Datum unbekannt";
+    const link = element("a", title + " · " + date);
+    link.href = "https://bsky.app/profile/" + did + "/post/" + encodeURIComponent(root.key);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.append(link, element("span", " · " + (current ? "Aktives Konto" : "Anderes Konto") + " · " +
+      (account ? "@" + account.handle : "DID " + did)));
+    if (!current) row.append(element("span", " · Nur einsehbar; zum Verwalten erst zu diesem Konto wechseln."));
+    list.append(row);
+  }
+}
+
 let catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
 const catalogHeading = "Dungeon-Übersicht";
 const defaultCatalogPreferences = { singular: "Dungeon", plural: "Dungeons", emoji: "🏰" };
@@ -1999,6 +2133,7 @@ function renderDeleteList(checkedPosts) {
 }
 
 function renderDungeonManagement() {
+  renderPublicationHistoryOverview();
   const select = $("delete-plan");
   const previouslySelected = select.value;
   deleteOptions = readDeleteOptions().filter(({ plan }) => !plan.removalComplete);
