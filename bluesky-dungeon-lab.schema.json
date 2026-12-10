@@ -29,6 +29,7 @@
         "x": { "type": "number", "minimum": 0, "maximum": 5000 },
         "y": { "type": "number", "minimum": 0, "maximum": 5000 },
         "ending": { "type": "boolean" },
+        "contentWarning": { "type": "string", "enum": ["nudity", "sexual", "porn"] },
         "artHint": { "type": "string", "maxLength": 1600 },
         "imageMode": { "enum": ["single", "gallery"], "default": "single" },
         "image": { "$ref": "#/$defs/roomImage" },
