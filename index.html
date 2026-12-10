@@ -41,11 +41,13 @@ label, .panel-head p, .hint, #status { color: var(--muted); font-size: .9rem; }
 label { display: grid; gap: .28rem; }
 .overview > label { flex: 1 1 28rem; min-width: 0; }
 .story { font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 700; line-height: 1.25; width: 100%; resize: none; overflow: hidden; overflow-wrap: anywhere; }
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .panel { border: 1px solid var(--line); border-radius: .95rem; background: #1b1e33; overflow: hidden; min-width: 0; }
 .panel-head { padding: 1rem; border-bottom: 1px solid var(--line); }
 .panel-head p { margin-top: .25rem; }
-.map-scroll { overflow: auto; height: min(67vh, 720px); min-height: 320px; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
+.map-panel, .room-panel { height: min(72vh, 800px); min-height: 440px; }
+.map-panel, .room-panel { display: flex; flex-direction: column; }
+.map-scroll { flex: 1; min-height: 0; overflow: auto; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
 .map-scroll.panning { cursor: grabbing; user-select: none; }
 #map-canvas { position: relative; flex: none; }
 #map { position: relative; }
@@ -62,6 +64,7 @@ label { display: grid; gap: .28rem; }
 .connecting .node { cursor: crosshair; }
 .hint { padding: .85rem 1rem; border-top: 1px solid var(--line); }
 .form { padding: 1rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
+.room-panel .form { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
 .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: 1 / -1; }
 .form > label.check { align-self: center; }
 .check { display: flex; align-items: center; }
@@ -77,7 +80,8 @@ label { display: grid; gap: .28rem; }
 #choices { display: grid; gap: .55rem; margin-bottom: 1.4rem; }
 #choices button { text-align: left; }
 #route { overflow-wrap: anywhere; }
-@media (max-width: 640px) { .form { grid-template-columns: 1fr; } .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: auto; } .map-scroll { height: 58vh; min-height: 260px; } }
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .map-panel, .room-panel { height: auto; min-height: 0; } .map-scroll { height: 58vh; min-height: 260px; flex: none; } .room-panel .form { overflow: visible; } }
+@media (max-width: 640px) { .form { grid-template-columns: 1fr; } .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: auto; } }
 .post-dialog { width: min(60rem, calc(100% - 1.5rem)); max-height: 90dvh; padding: 0; color: inherit; background: #191c30; border: 1px solid var(--line); border-radius: .9rem; }
 .export-download { display: inline-flex; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--accent); text-decoration: none; }
 #export-json { font-family: ui-monospace, monospace; }
@@ -123,12 +127,12 @@ label { display: grid; gap: .28rem; }
 </div>
 </details>
 <div id="editor" class="workspace">
-<section class="panel" aria-labelledby="map-title">
+<section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
 <div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><div class="map-zoom" aria-label="Kartenzoom"><button id="map-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button><output id="map-zoom-level" aria-live="polite">100%</output><button id="map-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button><button id="map-zoom-fit" type="button" title="Alle Räume einpassen">Einpassen</button></div><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
 <div class="map-scroll" id="map-scroll"><div id="map-canvas"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
 <p class="hint" id="hint"></p>
 </section>
-<section class="panel" aria-labelledby="room-heading">
+<section class="panel room-panel" id="room-panel" aria-labelledby="room-heading">
 <div class="panel-head"><div><h2 id="room-heading">Raum bearbeiten</h2><p id="room-info"></p></div></div>
 <div class="form"><label>Raumname<input id="room-title"></label><label id="room-text-field">Raumtext<textarea id="room-text" rows="5"></textarea></label>
 <label class="check"><input id="start" type="checkbox"> Als Startraum verwenden</label>
