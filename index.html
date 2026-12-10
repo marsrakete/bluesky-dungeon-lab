@@ -92,6 +92,8 @@ label { display: grid; gap: .28rem; }
 #publication-cards { list-style: none; }
 .publication-progress { display: grid; gap: .6rem; }
 .publication-progress progress { width: 100%; accent-color: var(--accent); }
+.progress-dialog .post-intro { max-height: calc(90dvh - 5rem); overflow-y: auto; }
+.progress-dialog .publication-progress { position: sticky; top: -.8rem; z-index: 1; padding: .8rem; background: #191c30; border-bottom: 1px solid var(--line); }
 .room-illustration { display: block; width: 100%; max-height: 28rem; object-fit: contain; border-radius: .55rem; margin-block: .6rem; }
 #batch-drop { border: 1px dashed var(--line); padding: .8rem; border-radius: .55rem; }
 #batch-import-list:empty { display: none; }
@@ -184,9 +186,6 @@ label { display: grid; gap: .28rem; }
 <p id="publication-account-note"></p>
 <p>Der Startraum kommt zuletzt. Die Ausgänge öffnen in dieser Vorschau den jeweiligen Entwurf.</p>
 <label class="check"><input id="publication-menu" type="checkbox"> Top | Map in allen Raum-Posts anzeigen</label>
-<p id="publication-status" role="status" hidden></p>
-</div>
-<ol id="publication-cards" class="post-grid"></ol>
 <form id="publication-form" class="post-intro">
 <h3>Auf Bluesky veröffentlichen</h3>
 <div class="actions">
@@ -194,13 +193,20 @@ label { display: grid; gap: .28rem; }
 <button id="new-publication" type="button" hidden>Neuen Plan aus dem Editor erstellen</button>
 <button id="manage-publication" type="button" hidden>Veröffentlichung auf Bluesky löschen</button>
 </div>
+</form>
+<p id="publication-status" role="status" hidden></p>
+</div>
+<ol id="publication-cards" class="post-grid"></ol>
+</dialog>
+<dialog id="publication-progress-dialog" class="post-dialog progress-dialog" aria-labelledby="publication-progress-heading">
+<div class="panel-head"><div><h2 id="publication-progress-heading">Veröffentlichung läuft</h2><p id="publication-result" role="status"></p></div><form method="dialog"><button id="publication-progress-close" disabled>Schließen</button></form></div>
+<div class="post-intro">
 <div id="publication-progress" class="publication-progress" hidden>
 <label><span id="publication-post-count"></span><progress id="publication-post-progress" value="0" max="1" aria-label="Bestätigte Posts"></progress></label>
 <label id="publication-image-row"><span id="publication-image-count"></span><progress id="publication-image-progress" value="0" max="1" aria-label="Hochgeladene Bilder"></progress></label>
 </div>
-<p id="publication-result" role="status"></p>
-<ol id="publication-log" class="post-meta" hidden></ol>
-</form>
+<details><summary>Post-Protokoll</summary><ol id="publication-log" class="post-meta" hidden></ol></details>
+</div>
 </dialog>
 <dialog id="image-batch-dialog" class="post-dialog" aria-labelledby="image-batch-heading">
 <div class="panel-head"><h2 id="image-batch-heading">Raumbilder im Stapel</h2><form method="dialog"><button autofocus>Schließen</button></form></div>
@@ -715,7 +721,7 @@ $("account-form").addEventListener("submit", async event => {
       publicationKeys = new WeakMap();
       displayedPublication = displayedCatalog = undefined;
       deleteOptions = [];
-      for (const id of ["catalog-dialog", "publication-dialog", "manage-dialog"]) {
+      for (const id of ["catalog-dialog", "publication-dialog", "publication-progress-dialog", "manage-dialog"]) {
         if ($(id).open) $(id).close();
       }
       $("publication-result").textContent = "";
@@ -1123,7 +1129,8 @@ $("publication-preview").addEventListener("click", () => {
     }
   } catch {
     $("publish-story").disabled = true;
-    $("publication-result").textContent = "Der gespeicherte Veröffentlichungsplan ist nicht verfügbar.";
+    $("publication-status").textContent = "Der gespeicherte Veröffentlichungsplan ist nicht verfügbar.";
+    $("publication-status").hidden = false;
   }
   $("publication-dialog").showModal();
 });
@@ -1281,6 +1288,8 @@ $("publication-form").addEventListener("submit", async event => {
   button.disabled = true;
   $("publication-log").replaceChildren();
   $("publication-log").hidden = true;
+  $("publication-progress-close").disabled = true;
+  $("publication-progress-dialog").showModal();
   const progress = publicationProgress(displayedPublication);
   progress.message("Anmeldung bei Bluesky läuft.");
   try {
@@ -1295,15 +1304,19 @@ $("publication-form").addEventListener("submit", async event => {
     const complete = { ...displayedPublication, complete: true };
     localStorage.setItem(publicationStorageKey, JSON.stringify(complete));
     displayedPublication = complete;
-    status.textContent = "Alle Hauptposts sind im Kontospeicher bestätigt. Der letzte Link im Protokoll führt zum Startraum.";
+    status.textContent = "Alle Posts einschließlich Werkverzeichnissen sind im Kontospeicher bestätigt. Der letzte Link im Protokoll führt zum Startraum.";
   } catch (error) {
     status.textContent = error instanceof TypeError || error instanceof SyntaxError
       ? "Die Verbindung zu Bluesky wurde unterbrochen. Der gespeicherte Plan kann fortgesetzt werden."
       : error.message;
   } finally {
     publishingStory = false;
+    $("publication-progress-close").disabled = false;
     renderPublicationPreview();
   }
+});
+$("publication-progress-dialog").addEventListener("cancel", event => {
+  if (publishingStory) event.preventDefault();
 });
 
 $("new-publication").addEventListener("click", () => {
