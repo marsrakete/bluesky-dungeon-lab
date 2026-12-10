@@ -293,10 +293,25 @@ label { display: grid; gap: .28rem; }
 </dialog>
 <dialog id="manage-dialog" class="post-dialog" aria-labelledby="manage-heading">
 <div class="panel-head"><h2 id="manage-heading">Dungeon verwalten</h2><form method="dialog"><button autofocus>Schließen</button></form></div>
+<section class="post-intro" aria-labelledby="demo-dungeon-heading">
+<h3 id="demo-dungeon-heading">Demo-Dungeon laden</h3>
+<p>„Unter dem alten Observatorium“ mit sieben Räumen laden. Der aktuelle Entwurf wird ersetzt; Veröffentlichungshistorie und Bluesky-Posts bleiben erhalten.</p>
+<div class="actions"><button id="load-demo-dungeon" type="button">Demo-Dungeon laden</button></div>
+<section id="demo-dungeon-confirmation" class="post-card" hidden aria-labelledby="demo-confirm-heading">
+<h4 id="demo-confirm-heading">Entwurf ersetzen?</h4>
+<p id="demo-confirm-summary"></p>
+<div class="actions"><button id="confirm-load-demo" class="primary" type="button">Observatorium laden</button><button id="cancel-load-demo" type="button">Abbrechen</button></div>
+</section>
+</section>
 <section class="post-intro" aria-labelledby="delete-local-heading">
-<h3 id="delete-local-heading">Dungeon im Editor löschen</h3>
-<p>Der Editor wird geleert. Veröffentlichte Posts können unten separat gelöscht werden.</p>
-<div class="actions"><button id="delete-dungeon" class="danger">Dungeon im Editor löschen</button></div>
+<h3 id="delete-local-heading">Dungeon löschen</h3>
+<p>Entfernt den aktuellen Dungeon und seine Galeriebilder aus diesem Browser. Bereits veröffentlichte Bluesky-Posts und die Veröffentlichungshistorie bleiben erhalten und können unten separat verwaltet werden.</p>
+<div class="actions"><button id="delete-dungeon" class="danger" type="button">Dungeon löschen</button></div>
+<section id="delete-dungeon-confirmation" class="post-card" hidden aria-labelledby="delete-dungeon-confirm-heading">
+<h4 id="delete-dungeon-confirm-heading">Dungeon endgültig aus diesem Browser löschen?</h4>
+<p id="delete-dungeon-confirm-summary"></p>
+<div class="actions"><button id="confirm-delete-dungeon" class="danger" type="button">Ja, Dungeon löschen</button><button id="cancel-delete-dungeon" type="button">Abbrechen</button></div>
+</section>
 <p id="manage-status" role="status"></p>
 </section>
 <section id="post-discovery" class="post-intro" aria-labelledby="post-discovery-heading">
@@ -1949,20 +1964,88 @@ $("manage-publication").addEventListener("click", () => {
 });
 $("delete-plan").addEventListener("change", () => renderDeleteList());
 
+function dungeonBusy() {
+  return publishingStory || deletingStory || publishingCatalog;
+}
+function showDungeonConfirmation(id, message) {
+  const panel = $(id);
+  panel.hidden = false;
+  message && (panel.querySelector("p").textContent = message);
+  panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function galleryAssetIds(story) {
+  return [...new Set(story.rooms.flatMap(room => (room.galleryImages ?? []).map(image => image.assetId)))];
+}
+async function deleteGalleryAssets(assetIds) {
+  if (!assetIds.length) return;
+  const db = await galleryDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction("assets", "readwrite");
+    const store = tx.objectStore("assets");
+    for (const assetId of assetIds) store.delete(assetId);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Galeriebilder konnten nicht gelöscht werden."));
+  });
+}
+$("load-demo-dungeon").addEventListener("click", () => {
+  $("manage-status").textContent = "";
+  if (dungeonBusy()) {
+    $("manage-status").textContent = "Warte, bis die laufende Bluesky-Aktion beendet ist.";
+    return;
+  }
+  const title = project.title.trim() || "Unbenannter Dungeon";
+  $("demo-confirm-summary").textContent = "„" + title + "“ wird durch „" + example.title + "“ ersetzt. Das kannst du nur mit einem vorher gesicherten Projekt wieder rückgängig machen.";
+  showDungeonConfirmation("demo-dungeon-confirmation");
+});
+$("cancel-load-demo").addEventListener("click", () => { $("demo-dungeon-confirmation").hidden = true; });
+$("confirm-load-demo").addEventListener("click", async () => {
+  if (dungeonBusy()) return;
+  const previousAssets = galleryAssetIds(project);
+  const demo = validate(structuredClone(example));
+  try {
+    await saveProjectSnapshot(demo);
+    project = demo;
+    selected = project.start;
+    setPreview(false);
+    fitMap();
+    try { await deleteGalleryAssets(previousAssets); } catch { /* The active project is replaced; orphaned browser blobs do not affect it. */ }
+    $("demo-dungeon-confirmation").hidden = true;
+    $("manage-status").textContent = "Demo-Dungeon „" + example.title + "“ geladen. Veröffentlichungshistorie und Bluesky-Posts blieben erhalten.";
+  } catch (error) {
+    $("manage-status").textContent = "Demo konnte nicht geladen werden: " + error.message;
+  }
+});
 $("delete-dungeon").addEventListener("click", () => {
-  if (!confirm("„" + (project.title.trim() || "Unbenannte Geschichte") + "“ aus diesem Editor löschen?")) return;
+  $("manage-status").textContent = "";
+  if (dungeonBusy()) {
+    $("manage-status").textContent = "Warte, bis die laufende Bluesky-Aktion beendet ist.";
+    return;
+  }
+  const title = project.title.trim() || "Unbenannter Dungeon";
+  $("delete-dungeon-confirm-summary").textContent = "Du löschst „" + title + "“ samt Galeriebildern aus diesem Browser. Bereits veröffentlichte Posts und ihre Löschhistorie werden nicht gelöscht.";
+  showDungeonConfirmation("delete-dungeon-confirmation");
+});
+$("cancel-delete-dungeon").addEventListener("click", () => { $("delete-dungeon-confirmation").hidden = true; });
+$("confirm-delete-dungeon").addEventListener("click", async () => {
+  if (dungeonBusy()) return;
+  const previousAssets = galleryAssetIds(project);
   const empty = { version: 1, title: "", start: "start", rooms: [
     { id: "start", title: "", text: "", x: 26, y: 44, exits: [] }
   ] };
-  const status = $("manage-status");
   try {
-    localStorage.setItem(storageKey, JSON.stringify(empty));
+    await saveProjectSnapshot(empty);
     project = empty;
     selected = project.start;
     setPreview(false);
-    status.textContent = "Dungeon aus dem Editor gelöscht. Ein leerer Startraum ist bereit.";
-  } catch {
-    status.textContent = "Der Browserspeicher ist nicht verfügbar.";
+    fitMap();
+    let cleanupWarning = "";
+    try { await deleteGalleryAssets(previousAssets); }
+    catch { cleanupWarning = " Einige Galeriebilddaten konnten nicht aus dem Browserspeicher bereinigt werden."; }
+    $("delete-dungeon-confirmation").hidden = true;
+    $("manage-status").textContent = "Dungeon gelöscht. Ein leerer Editor ist bereit; veröffentlichte Posts und Veröffentlichungshistorie sind erhalten." + cleanupWarning;
+  } catch (error) {
+    $("manage-status").textContent = "Dungeon konnte nicht gelöscht werden: " + error.message;
   }
 });
 
