@@ -66,9 +66,10 @@ label { display: grid; gap: .28rem; }
 .panel { border: 1px solid var(--line); border-radius: .95rem; background: #1b1e33; overflow: hidden; min-width: 0; }
 .panel-head { padding: 1rem; border-bottom: 1px solid var(--line); }
 .panel-head p { margin-top: .25rem; }
-.map-panel, .room-panel { height: min(72vh, 800px); min-height: 440px; }
+.map-panel { height: max(440px, calc(100dvh - var(--map-panel-offset, 10rem) - 1rem)); }
 .map-panel, .room-panel { display: flex; flex-direction: column; }
-.map-scroll { flex: 1; min-height: 0; overflow: auto; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
+.map-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
+.map-scroll::-webkit-scrollbar { display: none; }
 .map-scroll.panning { cursor: grabbing; user-select: none; }
 #map-canvas { position: relative; flex: none; }
 #map { position: relative; }
@@ -85,7 +86,7 @@ label { display: grid; gap: .28rem; }
 .connecting .node { cursor: crosshair; }
 .hint { padding: .85rem 1rem; border-top: 1px solid var(--line); }
 .form { padding: 1rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
-.room-panel .form { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+.room-panel .form { align-content: start; }
 .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: 1 / -1; }
 .form > label.check { align-self: center; }
 .check { display: flex; align-items: center; }
@@ -101,7 +102,7 @@ label { display: grid; gap: .28rem; }
 #choices { display: grid; gap: .55rem; margin-bottom: 1.4rem; }
 #choices button { text-align: left; }
 #route { overflow-wrap: anywhere; }
-@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .map-panel, .room-panel { height: auto; min-height: 0; } .map-scroll { height: 58vh; min-height: 260px; flex: none; } .room-panel .form { overflow: visible; } }
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .map-panel { height: auto; } .map-scroll { height: 58vh; min-height: 260px; flex: none; } }
 @media (max-width: 640px) { .form { grid-template-columns: 1fr; } .form > #room-text-field, .form > #room-illustration-editor, .form > .exit-head, .form > #exits, .form > #delete { grid-column: auto; } }
 .post-dialog { width: min(60rem, calc(100% - 1.5rem)); max-height: 90dvh; padding: 0; color: inherit; background: #191c30; border: 1px solid var(--line); border-radius: .9rem; }
 .export-download { display: inline-flex; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--accent); text-decoration: none; }
@@ -152,11 +153,11 @@ label { display: grid; gap: .28rem; }
 <div id="editor" class="workspace">
 <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
 <div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><div class="map-zoom" aria-label="Kartenzoom"><button id="map-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button><output id="map-zoom-level" aria-live="polite">100%</output><button id="map-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button><button id="map-zoom-fit" type="button" title="Alle Räume einpassen">Einpassen</button></div><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
-<div class="map-scroll" id="map-scroll"><div id="map-canvas"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
+<div class="map-scroll" id="map-scroll" tabindex="0" role="region" aria-label="Verschiebbare Raumkarte"><div id="map-canvas"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
 <p class="hint" id="hint"></p>
 </section>
 <section class="panel room-panel" id="room-panel" aria-labelledby="room-heading">
-<div class="panel-head"><div><h2 id="room-heading">Raum bearbeiten</h2><p id="room-info"></p></div></div>
+<div class="panel-head"><div><h2 id="room-heading">Raum bearbeiten</h2><p id="room-info"></p></div><button id="undo-room-delete" type="button" hidden>Raum wiederherstellen</button></div>
 <div class="form"><label>Raumname<input id="room-title"></label><label id="room-text-field">Raumtext<textarea id="room-text" rows="5"></textarea></label>
 <label class="check"><input id="start" type="checkbox"> Als Startraum verwenden</label>
 <label class="check"><input id="ending" type="checkbox"> Als Ende der Geschichte markieren</label>
@@ -531,6 +532,7 @@ async function load() {
 }
 
 let project = await load();
+let deletedRoom;
 let selected = project.start;
 let mapZoom = 1;
 let connecting = false;
@@ -2246,6 +2248,7 @@ $("confirm-load-demo").addEventListener("click", async () => {
   try {
     await saveProjectSnapshot(demo);
     project = demo;
+    deletedRoom = undefined;
     selected = project.start;
     setPreview(false);
     fitMap();
@@ -2276,6 +2279,7 @@ $("confirm-delete-dungeon").addEventListener("click", async () => {
   try {
     await saveProjectSnapshot(empty);
     project = empty;
+    deletedRoom = undefined;
     selected = project.start;
     setPreview(false);
     fitMap();
@@ -3263,6 +3267,7 @@ function renderEditor() {
   $("dungeon-art-style").value = project.artStyle ?? "";
   renderMap();
   renderInspector();
+  $("undo-room-delete").hidden = !deletedRoom;
 }
 
 function renderGame(focus = true) {
@@ -3405,14 +3410,49 @@ $("add-exit").addEventListener("click", () => {
 });
 $("delete").addEventListener("click", () => {
   if (project.rooms.length === 1) return;
-  if (!confirm("„" + roomName(getRoom(selected)) + "“ und alle zugehörigen Verbindungen löschen?")) return;
-  project.rooms = project.rooms.filter(room => room.id !== selected);
-  for (const room of project.rooms) room.exits = room.exits.filter(exit => exit.to !== selected);
-  if (project.start === selected) project.start = project.rooms[0].id;
+  const room = getRoom(selected);
+  if (!confirm("„" + roomName(room) + "“ und alle zugehörigen Verbindungen löschen?")) return;
+  const incoming = [];
+  for (const other of project.rooms) {
+    if (other.id === room.id) continue;
+    other.exits = other.exits.filter((exit, index) => {
+      if (exit.to !== room.id) return true;
+      incoming.push({ roomId: other.id, exit, index });
+      return false;
+    });
+  }
+  deletedRoom = {
+    room, index: project.rooms.indexOf(room), incoming,
+    wasStart: project.start === room.id,
+    wasArtReference: project.artReference === room.id
+  };
+  project.rooms.splice(deletedRoom.index, 1);
+  if (deletedRoom.wasStart) project.start = project.rooms[0].id;
+  deletedRoom.fallbackStart = project.start;
+  if (deletedRoom.wasArtReference) delete project.artReference;
   selected = project.start;
   connecting = false;
-  save();
+  save("„" + roomName(room) + "“ gelöscht. Du kannst den Raum wiederherstellen.");
   renderEditor();
+  $("undo-room-delete").focus({ preventScroll: true });
+});
+
+$("undo-room-delete").addEventListener("click", () => {
+  if (!deletedRoom) return;
+  const { room, index, incoming, wasStart, fallbackStart, wasArtReference } = deletedRoom;
+  deletedRoom = undefined;
+  project.rooms.splice(index, 0, room);
+  for (const link of incoming) {
+    getRoom(link.roomId)?.exits.splice(link.index, 0, link.exit);
+  }
+  if (wasStart && project.start === fallbackStart) project.start = room.id;
+  if (wasArtReference && !project.artReference) project.artReference = room.id;
+  selected = room.id;
+  connecting = false;
+  save("„" + roomName(room) + "“ wiederhergestellt.");
+  renderEditor();
+  centerMapOn(room);
+  $("room-title").focus({ preventScroll: true });
 });
 $("preview").addEventListener("click", () => setPreview(!playing));
 $("restart").addEventListener("click", () => { route = [project.start]; renderGame(); });
@@ -3622,6 +3662,7 @@ async function importDungeonBackup(incoming, history) {
     throw error;
   }
   project = incoming;
+  deletedRoom = undefined;
   selected = project.start;
   setPreview(false);
   fitMap();
@@ -3683,6 +3724,18 @@ $("import-dialog").addEventListener("close", () => { pendingImport = undefined; 
 
 await recoverEmbeddedPublicationHistory();
 renderEditor();
+const mapPanel = $("map-panel");
+function updateMapPanelHeight() {
+  if (mapPanel.getClientRects().length) {
+    const top = mapPanel.getBoundingClientRect().top + window.scrollY;
+    mapPanel.style.setProperty("--map-panel-offset", top + "px");
+  }
+}
+updateMapPanelHeight();
+const mapLayoutObserver = new ResizeObserver(updateMapPanelHeight);
+mapLayoutObserver.observe(document.querySelector("header"));
+mapLayoutObserver.observe(document.querySelector(".overview"));
+window.addEventListener("resize", updateMapPanelHeight);
 fitMap();
 loadImageApiStatus();
 })();
