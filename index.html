@@ -764,15 +764,15 @@ function renderAccountChoices() {
   select.value = publicationAccount.did;
 }
 
-async function switchPublicationAccount(account) {
-  if (savingAccount || discoveryController || publishingStory || deletingStory || publishingCatalog) {
+async function switchPublicationAccount(account, { finishingSetup = false } = {}) {
+  if ((savingAccount && !finishingSetup) || discoveryController || publishingStory || deletingStory || publishingCatalog) {
     throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   }
   if (!validPublicationAccount(account)) throw new Error("Dieses Konto ist nicht vollständig gespeichert.");
   if (account.did === publicationAccount.did) return;
+  localStorage.setItem(accountSettingsKey, JSON.stringify(account));
   publicationAccount = account;
   inMemoryPassword = "";
-  localStorage.setItem(accountSettingsKey, JSON.stringify(account));
   publicationStorageKey = accountStorageKey("bluesky-dungeon-lab-publication-v1");
   publicationArchiveKey = accountStorageKey("bluesky-dungeon-lab-publication-archive-v1");
   catalogStorageKey = accountStorageKey("bluesky-dungeon-lab-catalog-v1");
@@ -850,12 +850,11 @@ $("account-form").addEventListener("submit", async event => {
     if (remember) localStorage.setItem(passwordKey(account.did), password);
     else localStorage.removeItem(passwordKey(account.did));
     rememberPublicationAccount(account);
-    localStorage.setItem(accountSettingsKey, JSON.stringify(account));
+    renderAccountChoices();
     const changed = account.did !== publicationAccount.did;
     $("account-password").value = "";
-    if (changed) await switchPublicationAccount(account);
+    if (changed) await switchPublicationAccount(account, { finishingSetup: true });
     inMemoryPassword = remember ? "" : password;
-    renderAccountChoices();
     $("account-list").value = publicationAccount.did;
     $("account-handle").value = publicationAccount.handle;
     $("account-forget").hidden = false;
