@@ -138,7 +138,7 @@ label { display: grid; gap: .28rem; }
 .post-card pre { white-space: pre-wrap; }
 </style></head>
 <body>
-<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
+<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
 <main>
 <div class="overview"><label>Geschichte<textarea id="story" class="story" rows="1" spellcheck="false"></textarea></label><p id="status" role="status"></p></div>
 <details id="dungeon-art-settings" class="panel">
@@ -1807,6 +1807,8 @@ $("save-catalog-preferences").addEventListener("click", () => {
 });
 
 $("catalog-preview").addEventListener("click", () => {
+  projectMenu.open = false;
+  projectMenu.querySelector("summary").focus();
   renderCatalogPreferenceFields();
   $("catalog-result").textContent = "";
   $("catalog-result-link").hidden = true;
