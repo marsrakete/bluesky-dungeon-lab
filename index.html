@@ -256,7 +256,15 @@ label { display: grid; gap: .28rem; }
 <hr>
 <h3>Konto hinzufügen oder Zugang prüfen</h3>
 <label>Bluesky-Handle<input id="account-handle" type="text" autocomplete="username" required></label>
-<label>Bluesky-App-Passwort<input id="account-password" type="password" autocomplete="off"></label>
+<div style="display:flex;align-items:end;gap:.5rem">
+<label style="flex:1;min-width:0">Bluesky-App-Passwort<input id="account-password" type="password" autocomplete="off"></label>
+<button type="button" id="show-account-secret" aria-controls="account-secret" aria-expanded="false" title="Hinterlegtes App-Passwort anzeigen oder verbergen" aria-label="Hinterlegtes App-Passwort anzeigen oder verbergen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+</div>
+<div id="account-secret" hidden>
+<label><span id="secret-owner"></span><input id="secret-value" readonly autocomplete="off" spellcheck="false"></label>
+<button type="button" id="copy-secret">Kopieren</button>
+<span id="copy-feedback" role="status"></span>
+</div>
 <label class="check"><input id="account-remember" type="checkbox"> App-Passwort in diesem Browser merken (unverschlüsselt)</label>
 <div class="actions"><button id="save-account" class="primary" type="submit">Konto speichern und Anmeldung prüfen</button><button id="account-forget" type="button" hidden>App-Passwort entfernen</button></div>
 <p id="account-status" role="status"></p>
@@ -767,6 +775,7 @@ function renderAccountChoices() {
 }
 
 async function switchPublicationAccount(account, { finishingSetup = false } = {}) {
+  concealAccountSecret();
   if ((savingAccount && !finishingSetup) || discoveryController || publishingStory || deletingStory || publishingCatalog) {
     throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   }
@@ -799,7 +808,57 @@ async function switchPublicationAccount(account, { finishingSetup = false } = {}
 }
 
 $("account-settings").addEventListener("click", () => openAccountSettings());
-$("account-dialog").addEventListener("close", () => { $("account-password").value = ""; });
+let secretTimer;
+function concealAccountSecret() {
+  clearTimeout(secretTimer);
+  $("secret-value").value = "";
+  $("copy-feedback").textContent = "";
+  $("account-secret").hidden = true;
+  $("show-account-secret").setAttribute("aria-expanded", "false");
+}
+function matchesActiveAccount() {
+  return $("account-dialog").open && !savingAccount &&
+    $("account-list").value === publicationAccount.did &&
+    $("account-handle").value.trim().replace(/^@/, "").toLowerCase() === publicationAccount.handle.toLowerCase() &&
+    !$("account-password").value;
+}
+$("show-account-secret").addEventListener("click", () => {
+  if (!$("account-secret").hidden) return concealAccountSecret();
+  if (!matchesActiveAccount()) {
+    $("account-status").textContent = "Wähle zuerst das aktive Konto und lass das Passwortfeld leer.";
+    return;
+  }
+  const value = publicationPassword();
+  if (!value) {
+    $("account-status").textContent = "Für dieses Konto ist in diesem Browser kein App-Passwort verfügbar.";
+    return;
+  }
+  $("secret-owner").textContent = "App-Passwort für @" + publicationAccount.handle + " · 15 Sekunden sichtbar";
+  $("secret-value").value = value;
+  $("account-secret").hidden = false;
+  $("show-account-secret").setAttribute("aria-expanded", "true");
+  secretTimer = setTimeout(concealAccountSecret, 15000);
+});
+$("copy-secret").addEventListener("click", async () => {
+  const field = $("secret-value");
+  if (!matchesActiveAccount() || !field.value || field.value !== publicationPassword()) return concealAccountSecret();
+  const timer = secretTimer;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    if (timer === secretTimer) $("copy-feedback").textContent = "Kopiert";
+  } catch {
+    if (timer !== secretTimer || !field.value) return;
+    field.select();
+    $("copy-feedback").textContent = "Bitte manuell kopieren.";
+  }
+});
+$("account-form").addEventListener("input", concealAccountSecret);
+$("account-form").addEventListener("submit", concealAccountSecret);
+$("account-list").addEventListener("change", concealAccountSecret);
+$("account-forget").addEventListener("click", concealAccountSecret);
+document.addEventListener("visibilitychange", concealAccountSecret);
+window.addEventListener("pagehide", concealAccountSecret);
+$("account-dialog").addEventListener("close", () => { concealAccountSecret(); $("account-password").value = ""; });
 $("activate-account").addEventListener("click", async () => {
   const account = registeredPublicationAccounts.find(item => item.did === $("account-list").value);
   try {
