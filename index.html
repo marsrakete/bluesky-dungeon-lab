@@ -68,11 +68,20 @@ label { display: grid; gap: .28rem; }
 .panel-head p { margin-top: .25rem; }
 .map-panel { height: max(440px, calc(100dvh - var(--map-panel-offset, 10rem) - 1rem)); }
 .map-panel, .room-panel { display: flex; flex-direction: column; }
-.map-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
+.map-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; background-color: #131629; background-image: radial-gradient(#464760 1px, transparent 1px); background-size: 19px 19px; cursor: grab; }
 .map-scroll::-webkit-scrollbar { display: none; }
 .map-scroll.panning { cursor: grabbing; user-select: none; }
 #map-canvas { position: relative; flex: none; }
-#map { position: relative; }
+#map { position: relative; transform-origin: 0 0; }
+#map-canvas { overflow: clip; margin-inline: auto; }
+#large-map { width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; background: #131629; }
+#large-map .map-panel { height: 100%; border-radius: 0; }
+#large-map .map-scroll { flex: 1; min-height: 0; }
+body:has(#large-map[open]) { overflow: hidden; }
+@media (min-width: 901px) {
+  #map-panel > .panel-head { padding: .65rem .85rem; gap: .45rem; }
+  #map-panel .hint { padding: .45rem .85rem; }
+}
 #map-zoom-level { min-width: 3.5rem; text-align: center; align-self: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .map-zoom { display: flex; align-items: center; gap: .3rem; }
 #edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -152,7 +161,7 @@ label { display: grid; gap: .28rem; }
 </details>
 <div id="editor" class="workspace">
 <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
-<div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><div class="map-zoom" aria-label="Kartenzoom"><button id="map-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button><output id="map-zoom-level" aria-live="polite">100%</output><button id="map-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button><button id="map-zoom-fit" type="button" title="Alle Räume einpassen">Einpassen</button></div><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
+<div class="panel-head"><div><h2 id="map-title">Raumkarte</h2><p id="stats"></p></div><div class="actions"><div class="map-zoom" aria-label="Kartenzoom"><button id="map-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button><output id="map-zoom-level" aria-live="polite">100%</output><button id="map-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button><button id="map-zoom-fit" type="button" title="Alle Räume einpassen">Einpassen</button><button type="button" id="expand-map" aria-haspopup="dialog">Vollbild</button></div><button id="connect" aria-pressed="false">Verbinden</button><button id="add">+ Raum</button></div></div>
 <div class="map-scroll" id="map-scroll" tabindex="0" role="region" aria-label="Verschiebbare Raumkarte"><div id="map-canvas"><div id="map"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
 <p class="hint" id="hint"></p>
 </section>
@@ -2574,8 +2583,8 @@ function mapSize() {
 function applyMapZoom(nextZoom, anchorX, anchorY) {
   const viewport = $("map-scroll");
   const oldZoom = mapZoom;
-  const centerX = anchorX ?? viewport.scrollLeft + viewport.clientWidth / 2;
-  const centerY = anchorY ?? viewport.scrollTop + viewport.clientHeight / 2;
+  const centerX = viewport.scrollLeft + (anchorX ?? viewport.clientWidth / 2) - $("map-canvas").offsetLeft;
+  const centerY = viewport.scrollTop + (anchorY ?? viewport.clientHeight / 2) - $("map-canvas").offsetTop;
   const worldX = centerX / oldZoom;
   const worldY = centerY / oldZoom;
   mapZoom = Math.min(2, Math.max(.08, nextZoom));
@@ -2584,10 +2593,8 @@ function applyMapZoom(nextZoom, anchorX, anchorY) {
   $("map-canvas").style.width = width * mapZoom + "px";
   $("map-canvas").style.height = height * mapZoom + "px";
   $("map-zoom-level").textContent = Math.round(mapZoom * 100) + "%";
-  if (anchorX !== undefined && anchorY !== undefined) {
-    viewport.scrollLeft = worldX * mapZoom - anchorX;
-    viewport.scrollTop = worldY * mapZoom - anchorY;
-  }
+  viewport.scrollLeft = worldX * mapZoom - (anchorX ?? viewport.clientWidth / 2);
+  viewport.scrollTop = worldY * mapZoom - (anchorY ?? viewport.clientHeight / 2);
 }
 
 function fitMap() {
@@ -3412,8 +3419,8 @@ $("map-scroll").addEventListener("wheel", event => {
   if (!event.ctrlKey && !event.metaKey) return;
   event.preventDefault();
   const bounds = $("map-scroll").getBoundingClientRect();
-  const anchorX = $("map-scroll").scrollLeft + event.clientX - bounds.left;
-  const anchorY = $("map-scroll").scrollTop + event.clientY - bounds.top;
+  const anchorX = event.clientX - bounds.left;
+  const anchorY = event.clientY - bounds.top;
   applyMapZoom(mapZoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1), anchorX, anchorY);
 }, { passive: false });
 let mapPan;
@@ -3784,8 +3791,29 @@ $("import-dialog").addEventListener("close", () => { pendingImport = undefined; 
 await recoverEmbeddedPublicationHistory();
 renderEditor();
 const mapPanel = $("map-panel");
+const largeMap = document.createElement("dialog");
+largeMap.id = "large-map";
+largeMap.setAttribute("aria-label", "Raumkarte im Vollbild");
+document.body.append(largeMap);
+const mapSlot = document.createComment("Raumkarte");
+mapPanel.before(mapSlot);
+$("expand-map").addEventListener("click", () => {
+  if (largeMap.open) return largeMap.close();
+  largeMap.append(mapPanel);
+  $("expand-map").textContent = "Zurück";
+  largeMap.showModal();
+  $("expand-map").focus({preventScroll:true});
+  fitMap();
+});
+largeMap.addEventListener("close", () => {
+  mapSlot.after(mapPanel);
+  $("expand-map").textContent = "Vollbild";
+  updateMapPanelHeight();
+  fitMap();
+  $("expand-map").focus({preventScroll:true});
+});
 function updateMapPanelHeight() {
-  if (mapPanel.getClientRects().length) {
+  if (!largeMap.open && mapPanel.getClientRects().length) {
     const top = mapPanel.getBoundingClientRect().top + window.scrollY;
     mapPanel.style.setProperty("--map-panel-offset", top + "px");
   }
