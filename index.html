@@ -148,7 +148,8 @@ body:has(#large-map[open]) { overflow: hidden; }
 .post-card pre { white-space: pre-wrap; }
 </style></head>
 <body>
-<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
+<style>video{display:block;width:100%;max-width:38rem;max-height:55vh;background:#0d0e17;border-radius:.65rem;margin:.75rem auto}#mp4-controls{display:grid;gap:.7rem}#game-video:empty{display:none}</style>
+<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="html-export" type="button">Spiel als HTML speichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
 <main>
 <div class="overview"><label>Geschichte<textarea id="story" class="story" rows="1" spellcheck="false"></textarea></label><p id="status" role="status"></p></div>
 <details id="dungeon-art-settings" class="panel">
@@ -173,9 +174,14 @@ body:has(#large-map[open]) { overflow: hidden; }
 <label>Bluesky-Inhaltshinweis<select id="room-content-warning"><option value="">Kein Hinweis</option><option value="nudity">Künstlerische Nacktheit (nudity)</option><option value="sexual">Sexuell suggestiv (sexual)</option><option value="porn">Explizite Sexualität (porn)</option></select></label>
 <p id="room-content-warning-help" class="post-meta">Gilt für den gesamten Post und alle Bilder dieses Raums. Bluesky zeigt den Hinweis entsprechend den Einstellungen der Betrachtenden an.</p>
 <details id="room-illustration-editor">
-<summary>Raumbild</summary>
+<summary>Raummedien</summary>
 <div class="room-image-controls">
-<label>Bildmodus<select id="room-image-mode"><option value="single">Einzelbild</option><option value="gallery">Galerie</option></select></label>
+<label>Medienmodus<select id="room-image-mode"><option value="single">Einzelbild</option><option value="gallery">Galerie</option><option value="video">Video (MP4)</option></select></label>
+<div id="mp4-controls" hidden>
+<label>MP4 auswählen · bis 50 MB und 3 Minuten<input type="file" id="mp4-file" accept="video/mp4,.mp4"></label>
+<div id="mp4-player"></div><span id="mp4-note" role="status"></span>
+<label id="mp4-label">ALT-Text für das Video<textarea id="mp4-alt" rows="3" maxlength="500"></textarea></label>
+<button type="button" id="mp4-remove">Video entfernen</button></div>
 <div id="single-image-controls" class="room-image-controls">
 <label>Bildhinweis für diesen Raum<textarea id="room-art-hint" rows="2" maxlength="1600" placeholder="Sichtbare Motive und Ausgänge"></textarea></label>
 <div class="actions"><button id="generate-room-image" type="button" disabled>Bild und ALT-Text erzeugen</button><button id="copy-room-prompt" type="button">ChatGPT-Prompt kopieren</button></div>
@@ -202,7 +208,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </div>
 <section id="game" class="panel game" hidden aria-labelledby="game-title">
 <div class="panel-head"><div><h2>Spielvorschau</h2><p id="route"></p></div><button id="restart">Neu starten</button></div>
-<div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><img id="game-illustration" class="room-illustration" hidden><div id="game-gallery" hidden><button id="gallery-prev" type="button" aria-label="Vorheriges Bild">‹</button><img id="game-gallery-image" class="room-illustration" alt=""><span id="game-gallery-count"></span><button id="gallery-next" type="button" aria-label="Nächstes Bild">›</button></div><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
+<div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><div id="game-video"></div><img id="game-illustration" class="room-illustration" hidden><div id="game-gallery" hidden><button id="gallery-prev" type="button" aria-label="Vorheriges Bild">‹</button><img id="game-gallery-image" class="room-illustration" alt=""><span id="game-gallery-count"></span><button id="gallery-next" type="button" aria-label="Nächstes Bild">›</button></div><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
 </section>
 <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-heading">
 <div class="panel-head"><div><h2 id="post-heading">Bluesky-Vorschau</h2><p id="post-count"></p></div><form method="dialog"><button autofocus>Schließen</button></form></div>
@@ -430,6 +436,131 @@ const maxCoordinate = 5000;
 const roomImagePattern = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 const roomImageLimit = 175000;
 
+const videoLimit = 50000000;
+function validVideo(v) {
+  return v && /^video-[a-zA-Z0-9-]{1,80}$/.test(v.assetId) && typeof v.assetId==="string" && typeof v.alt === "string" && v.alt.length <= 500 &&
+    [v.width,v.height].every(n=>Number.isInteger(n)&&n>0&&n<=16384) &&
+    (v.data === undefined || (typeof v.data==="string" && v.data.length<=66666690 &&
+      /^data:video\/mp4;base64,[A-Za-z0-9+/]+={0,2}$/.test(v.data) && v.data.slice(22).length%4===0 &&
+      atob(v.data.slice(22,38)).slice(4,8)==="ftyp"));
+}
+function assets(room){return [...(room.galleryImages??[]),...(room.video?[room.video]:[])];}
+function videoPlayer(v,play=false){
+  const el=document.createElement("video");
+  el.controls=true;el.playsInline=true;el.muted=true;el.defaultMuted=true;
+  el.preload="metadata";el.setAttribute("aria-label",v.alt||"Raumvideo");
+  el.src=v.data;
+  if(play && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+    el.autoplay=true;
+    requestAnimationFrame(()=>{if(el.isConnected&&el.getClientRects().length)el.play().catch(()=>{});});
+  }
+  return el;
+}
+function showVideo(box,v,play=false){
+  box.querySelectorAll("video").forEach(el=>el.pause());
+  box.replaceChildren();
+  if(v?.data) box.append(videoPlayer(v,play));
+  else box.append(element("p","MP4 fehlt. Bitte Video auswählen."));
+}
+function previewVideo(box,v){
+  showVideo(box,v);
+  if(v)box.append(element("p","ALT: "+(v.alt||"fehlt")));
+}
+function videoEmbed(blob,v){
+ return {$type:"app.bsky.embed.video",video:blob,alt:v.alt,aspectRatio:{width:v.width,height:v.height}};
+}
+async function inspectMp4(blob){
+  const el=document.createElement("video"),url=URL.createObjectURL(blob);
+  try{
+    await new Promise((ok,fail)=>{
+      const timer=setTimeout(()=>fail(new Error("Videodaten konnten nicht gelesen werden.")),20000);
+      el.onloadedmetadata=()=>{clearTimeout(timer);ok()};
+      el.onerror=()=>{clearTimeout(timer);fail(new Error("Dieses MP4 kann hier nicht gelesen werden."))};
+      el.preload="metadata";el.src=url;
+    });
+    if(!el.videoWidth||!el.videoHeight||!Number.isFinite(el.duration)||el.duration<=0||el.duration>180)
+      throw new Error("Bitte ein abspielbares MP4 mit maximal 3 Minuten wählen.");
+    return {width:el.videoWidth,height:el.videoHeight};
+  }finally{URL.revokeObjectURL(url)}
+}
+$("mp4-file").onchange=async e=>{
+ const file=e.target.files[0],room=getRoom(selected);
+ e.target.value="";
+ if(!file)return;
+ const note=$("mp4-note");
+ try{
+   if(file.size>videoLimit||!file.name.toLowerCase().endsWith(".mp4"))throw new Error("Bitte MP4 bis 50 MB wählen.");
+   note.textContent="Video wird geprüft …";
+   e.target.disabled=true;
+   const size=await inspectMp4(file);
+   const data=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(reader.error);reader.readAsDataURL(file.slice(0,file.size,"video/mp4"))});
+   const video={...size,data,assetId:"video-"+crypto.randomUUID(),alt:""};
+   if(!validVideo(video))throw new Error("Ungültiges MP4.");
+   await galleryAssetPut(video);
+   if(!project.rooms.includes(room))return;
+   room.video=video;
+   if(room===getRoom(selected))renderRoomImageEditor(room);
+   await save();
+ }catch(err){note.textContent=err.message}finally{$("mp4-file").disabled=false}
+};
+$("mp4-alt").oninput=e=>{const room=getRoom(selected);if(room.video){room.video.alt=e.target.value;save()}};
+$("mp4-remove").onclick=()=>{const room=getRoom(selected);delete room.video;renderRoomImageEditor(room);save()};
+document.addEventListener("close",e=>e.target.querySelectorAll?.("video").forEach(v=>v.pause()),true);
+function standaloneHtml(story){
+ const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+ const ids=new Map(story.rooms.map((r,i)=>[r.id,"r"+i]));
+ const sections=story.rooms.map(room=>{
+   const media=room.imageMode==="video"?[room.video]:room.imageMode==="gallery"?room.galleryImages??[]:room.image?[room.image]:[];
+   const visual=media.map(v=>{
+     if(!v?.data)throw new Error("Medium fehlt in "+roomName(room));
+     if(room.imageMode==="video")return '<video controls muted playsinline preload="metadata" aria-label="'+esc(v.alt)+'" src="'+esc(v.data)+'"></video>';
+     const label=[v.title,v.artist].filter(Boolean).join(" — ");
+     return '<figure><img alt="'+esc(v.alt)+'" src="'+esc(v.data)+'"><figcaption>'+esc(label)+'</figcaption></figure>';
+   }).join("");
+   const links=room.exits.map(e=>'<a href="#'+ids.get(e.to)+'">'+esc(e.label.trim()||roomName(story.rooms.find(r=>r.id===e.to)))+'</a>').join("");
+   return '<article hidden tabindex="-1" id="'+ids.get(room.id)+'" class="'+(room.ending?'end':'')+'">'+
+     (visual?'<aside>'+visual+'</aside>':'')+'<section><small>'+esc(story.title)+'</small><h1>'+esc(roomName(room))+'</h1><p>'+esc(room.text)+'</p>'+links+
+     (room.ending||!links?'<a href="#'+ids.get(story.start)+'">Neu beginnen</a>':'')+'</section></article>';
+ }).join("");
+ const runtime=function(){
+   const first=document.querySelector("main").dataset.start;
+   const start=document.querySelector("button");
+   let current=null;
+   function show(){
+     if(!start.hidden)return;
+     const room=document.getElementById(location.hash.slice(1))||document.getElementById(first);
+     if(current===room)return;
+     current?.querySelector("video")?.pause();
+     if(current)current.hidden=true;
+     current=room;room.hidden=false;room.focus();window.scrollTo(0,0);
+     const v=room.querySelector("video");
+     if(!v)return;
+     v.defaultMuted=v.muted=v.playsInline=true;
+     v.currentTime=0;
+     const run=()=>{if(current===room)v.play().catch(()=>{v.controls=true})};
+     if(!document.hidden)run();else document.addEventListener("visibilitychange",run,{once:true});
+   }
+   start.onclick=()=>{start.hidden=true;start.parentElement.hidden=true;show()};
+   addEventListener("hashchange",show);
+   document.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();location.hash=a.hash;show();
+   });
+ };
+ return '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(story.title)+'</title><style>'+
+ '[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;color:#ffeeda;background:#16151a;font:19px/1.5 Georgia,serif}header,article{display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:5vw;gap:4vw;outline:none}header{flex-direction:column;text-align:center}section,aside{width:min(42vw,480px)}img,video{width:100%;max-height:68vh;object-fit:contain}figure{margin:0 0 1em}small,figcaption{font:15px system-ui}p{white-space:pre-wrap}a,button{display:block;color:inherit;padding:15px;border:0;border-top:1px solid #9997;text-decoration:none;font:600 16px system-ui}button{background:#ffcb60;color:#211a16;border-radius:10px;cursor:pointer}a:hover{background:#cc963933}.end{background:#f8ecd5;color:#322315}h1{line-height:1.15;overflow-wrap:anywhere}@media(max-width:720px){article{flex-direction:column}aside,section{width:100%}img,video{max-height:43vh}}'+
+ '</style><body><header><h1>'+esc(story.title)+'</h1><button>▶ Geschichte starten</button></header><main data-start="'+ids.get(story.start)+'">'+sections+'</main><script>('+runtime.toString()+')()<\/script></body></html>';
+}
+$("html-export").onclick=()=>{
+ try{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([standaloneHtml(project)],{type:"text/html;charset=utf-8"}));
+  a.download=projectFilename(project.title).replace(/\.json$/i,".html");
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
+ }catch(e){status(e.message)}
+};
+
 function validRoomImage(image) {
   return typeof image?.data === "string" && image.data.length <= roomImageLimit &&
     roomImagePattern.test(image.data) && typeof image.alt === "string" && image.alt.length <= 500 &&
@@ -454,7 +585,8 @@ function validate(project) {
         (room.contentWarning !== undefined && !["nudity", "sexual", "porn"].includes(room.contentWarning)) ||
         (room.artHint !== undefined && (typeof room.artHint !== "string" || room.artHint.length > 1600)) ||
         (room.image !== undefined && !validRoomImage(room.image)) ||
-        (room.imageMode !== undefined && !["single", "gallery"].includes(room.imageMode)) ||
+        (room.video !== undefined && !validVideo(room.video)) ||
+        (room.imageMode !== undefined && !["single", "gallery", "video"].includes(room.imageMode)) ||
         (room.galleryImages !== undefined && (!Array.isArray(room.galleryImages) || room.galleryImages.length > 10 || room.galleryImages.some(image =>
           typeof image.assetId !== "string" || typeof image.alt !== "string" || image.alt.length > 500 ||
           [image.width, image.height].some(size => !Number.isInteger(size) || size < 1 || size > 4000) ||
@@ -493,12 +625,14 @@ function galleryDb() {
   });
   return galleryDbPromise;
 }
+const savedClips=new WeakSet();
 async function galleryAssetPut(image) {
+  if(savedClips.has(image))return;
   const db = await galleryDb();
   await new Promise((resolve, reject) => {
     const tx = db.transaction("assets", "readwrite");
     tx.objectStore("assets").put({ assetId: image.assetId, data: image.data });
-    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    tx.oncomplete = () => {if(image.data?.startsWith("data:video/mp4;"))savedClips.add(image);resolve()}; tx.onerror = () => reject(tx.error);
   });
 }
 async function galleryAssetGet(assetId) {
@@ -510,11 +644,12 @@ async function galleryAssetGet(assetId) {
   });
 }
 async function saveProjectSnapshot(snapshot) {
-  for (const room of snapshot.rooms) for (const image of room.galleryImages ?? []) {
+  for (const room of snapshot.rooms) for (const image of assets(room)) {
     if (image.data) await galleryAssetPut(image);
   }
-  const stored = structuredClone(snapshot);
-  for (const room of stored.rooms) for (const image of room.galleryImages ?? []) delete image.data;
+  const meta=({data,...info})=>info;
+  const stored={...snapshot,rooms:snapshot.rooms.map(room=>({...room,
+    galleryImages:room.galleryImages?.map(meta), video:room.video && meta(room.video)}))};
   localStorage.setItem(storageKey, JSON.stringify(stored));
 }
 
@@ -523,7 +658,7 @@ async function save(message = "In diesem Browser gespeichert") {
     await saveProjectSnapshot(project);
     status(message);
   } catch (error) {
-    status("Galerie konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
+    status("Projekt konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
   }
 }
 
@@ -533,14 +668,15 @@ async function load() {
   try {
     const loaded = validate(JSON.parse(saved));
     const missing = [];
-    for (const room of loaded.rooms) for (const image of room.galleryImages ?? []) {
+    for (const room of loaded.rooms) for (const image of assets(room)) {
       if (!image.data) {
         try { image.data = await galleryAssetGet(image.assetId); }
         catch { /* Keep the editable project even if this browser cannot read one asset. */ }
       }
+      if(image===room.video && image.data)savedClips.add(image);
       if (!image.data) missing.push(image.title || image.assetId);
     }
-    if (missing.length) status(missing.length + " Galeriebild(er) fehlen im Browserspeicher. Lade ein JSON-Backup mit den Bilddaten, um sie wiederherzustellen.");
+    if (missing.length) status(missing.length + " Medien fehlen im Browserspeicher. Lade ein JSON-Backup mit den Mediendaten, um sie wiederherzustellen.");
     return loaded;
   } catch (error) {
     status("Der lokale Stand konnte nicht geladen werden. " + error.message);
@@ -950,7 +1086,7 @@ async function blueskyXrpc(method, { token, query, body, blob, allowMissing, sig
     cache: "no-store",
     signal: signal && AbortSignal.any
       ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
-      : signal ?? AbortSignal.timeout(20000)
+      : signal ?? AbortSignal.timeout(blob?.type === "video/mp4" ? 180000 : 20000)
   });
   if (response.status === 204) return null;
   const payload = await response.text();
@@ -1214,7 +1350,8 @@ function planPublication(story, withMenu = false) {
     }
     const { id, title, ending, image, imageMode, galleryImages } = room;
     const gallery = (galleryImages ?? []).map(({ assetId, title: workTitle, artist, source, alt, width, height }) => ({ assetId, title: workTitle, artist, source, alt, width, height }));
-    const mainPost = { room: { id, title, ending, image, imageMode, galleryImages: gallery }, reachable, key, body, exits, record,
+    const video = imageMode==="video" && room.video ? {assetId:room.video.assetId,width:room.video.width,height:room.video.height,alt:room.video.alt}:undefined;
+    const mainPost = { room: { id, title, ending, video, image: imageMode==="video"?undefined:image, imageMode, galleryImages: gallery }, reachable, key, body, exits, record,
       catalogLinks: catalog ? [{ label: "Werke ↗", targetKey: catalog.keys[0], targetName: "Werkverzeichnis · " + roomName(room) }] : [] };
     const roomCatalogPosts = [];
     if (catalog) for (const [part, entries] of catalog.chunks.entries()) {
@@ -1309,11 +1446,12 @@ function renderPublicationPreview() {
   if (refreshedSavedPlan) warnings.push("Der noch unveröffentlichte Plan wurde mit dem aktuellen Editorstand erneuert.");
   const oversized = posts.filter(({ record }) => measurePost(record.text).overLimit).length;
   const unreachable = posts.filter(post => !post.catalog && !post.map && !post.reachable).length;
-  const missingAlt = posts.filter(({ room, catalog }) => !catalog && (room.imageMode === "gallery"
+  if(posts.some(p=>p.room.imageMode==="video"))warnings.push("Bluesky verarbeitet Videos nach dem Upload. Die Wiedergabe kann sich verzögern.");
+  const missingAlt = posts.filter(({ room, catalog }) => !catalog && (room.imageMode==="video" ? !room.video?.alt?.trim() : room.imageMode === "gallery"
     ? !room.galleryImages?.length || room.galleryImages.some(image => !image.alt.trim())
     : room.image && !room.image.alt.trim())).length;
   $("publish-story").disabled = publishingStory || deletingStory || !!complete || !!removalStarted || !!removalComplete || oversized > 0 || missingAlt > 0;
-  if (missingAlt) warnings.push(missingAlt + (missingAlt === 1 ? " Raumbild braucht" : " Raumbilder brauchen") + " noch ALT-Text.");
+  if(missingAlt) warnings.push("In "+missingAlt+" Posts fehlen Medien oder ALT-Texte.");
   if (removalComplete) warnings.push("Diese Veröffentlichung wurde gelöscht. Du kannst einen neuen Plan mit neuen Post-Adressen für den Dungeon aus dem Editor vorbereiten.");
   else if (removalStarted) warnings.push("Dieser Plan wird gelöscht. Den Vorgang unter Dungeon verwalten fortsetzen.");
   else if (saved) warnings.push(complete ? "Dieser Plan wurde veröffentlicht." : "Beim Fortsetzen prüft die App dieselben Post-Adressen und erstellt die fehlenden Posts. Wenn du sie auf Bluesky gelöscht hast, lass den Plan zuerst über „Veröffentlichung auf Bluesky löschen“ prüfen und abschließen.");
@@ -1341,6 +1479,14 @@ function renderPublicationPreview() {
     appendFacetedPostText(text, record, publicationTargets);
     card.append(title, text);
     if (map) card.append(mapCanvas(displayedPublication.mapStory));
+    if(room.imageMode==="video"){
+      const box=element("div");
+      card.append(box);
+      const clip=room.video && project.rooms.find(r=>r.video?.assetId===room.video.assetId)?.video;
+      if(clip?.data)previewVideo(box,{...room.video,data:clip.data});
+      else if(room.video) galleryAssetGet(room.video.assetId).then(data=>previewVideo(box,{...room.video,data})).catch(()=>box.textContent="Video nicht verfügbar.");
+      else box.textContent="MP4 fehlt.";
+    } else
     if (room.imageMode === "gallery") {
       const currentRoom = project.rooms.find(item => item.id === room.id);
       for (const meta of room.galleryImages ?? []) {
@@ -1378,7 +1524,7 @@ $("publication-menu").addEventListener("change", () => {
 function publicationProgress(plan) {
   const postBar = $("publication-post-progress");
   const imageBar = $("publication-image-progress");
-  const imageCount = post => post.map ? 1 : post.room.imageMode === "gallery"
+  const imageCount = post => post.map || post.room.imageMode==="video" ? 1 : post.room.imageMode === "gallery"
     ? (post.room.galleryImages?.length ?? 0) : post.room.image ? 1 : 0;
   const totalImages = plan.posts.reduce((sum, post) => sum + imageCount(post), 0);
   let confirmed = 0;
@@ -1392,13 +1538,13 @@ function publicationProgress(plan) {
     postBar.value = confirmed;
     imageBar.value = uploaded;
     $("publication-post-count").textContent = "Posts " + confirmed + " / " + plan.posts.length;
-    $("publication-image-count").textContent = "Bilder " + uploaded + " / " + totalImages;
+    $("publication-image-count").textContent = "Medien " + uploaded + " / " + totalImages;
   }
 
   update();
   return {
     message: text => { $("publication-result").textContent = text; },
-    nextImage: label => { $("publication-result").textContent = "Bild " + (uploaded + 1) + " / " + totalImages + " wird hochgeladen · " + label; },
+    nextImage: label => { $("publication-result").textContent = "Medium " + (uploaded + 1) + " / " + totalImages + " wird hochgeladen · " + label; },
     imageUploaded: () => { uploaded++; update(); },
     postConfirmed: () => { confirmed++; update(); }
   };
@@ -1450,6 +1596,21 @@ function contentWarningName(value) {
 async function embedRoomImage(plan, post, token, progress) {
   const { room, record } = post;
   if (record.embed) return;
+  if(room.imageMode==="video"){
+    const video=room.video;
+    if(!video?.alt?.trim())throw new Error("Video oder ALT-Text fehlt in "+roomName(room));
+    progress.nextImage("Video · "+roomName(room));
+    const data=await galleryAssetGet(video.assetId);
+    if(!data||!validVideo({...video,data}))throw new Error("MP4 fehlt im Browserspeicher: "+roomName(room));
+    const blob=await (await fetch(data)).blob();
+    if(blob.size>videoLimit||blob.type!=="video/mp4")throw new Error("Ungültiges MP4.");
+    const uploaded=await blueskyXrpc("com.atproto.repo.uploadBlob",{token,blob});
+    if(!uploaded?.blob || uploaded.blob.mimeType!=="video/mp4")throw new Error("MP4-Upload nicht bestätigt.");
+    record.embed=videoEmbed(uploaded.blob,video);
+    localStorage.setItem(publicationStorageKey,JSON.stringify(plan));
+    progress.imageUploaded();
+    return;
+  }
   if (room.imageMode === "gallery" && room.galleryImages?.length) {
     const images = [];
     for (const item of room.galleryImages) {
@@ -2284,7 +2445,7 @@ function showDungeonConfirmation(id, message) {
   panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function galleryAssetIds(story) {
-  return [...new Set(story.rooms.flatMap(room => (room.galleryImages ?? []).map(image => image.assetId)))];
+  return [...new Set(story.rooms.flatMap(room => assets(room).map(image => image.assetId)))];
 }
 async function deleteGalleryAssets(assetIds) {
   if (!assetIds.length) return;
@@ -2518,6 +2679,10 @@ function renderPostPreview() {
     card.append(header, body);
 
     const sourceRoom = !catalog && project.rooms.find(item => item.id === room.id);
+    if(sourceRoom?.imageMode==="video"){
+      const box=element("div");card.append(box);previewVideo(box,sourceRoom.video);
+      if(sourceRoom.video)record.embed=videoEmbed("<MP4 nach dem Upload>",sourceRoom.video);
+    } else
     if (sourceRoom?.imageMode === "gallery") {
       for (const image of sourceRoom.galleryImages ?? []) appendPostImage(card, { ...image, alt: galleryPostAlt(image) });
       if (sourceRoom.galleryImages?.length) record.embed = sourceRoom.galleryImages.length > 4
@@ -2775,7 +2940,7 @@ function roomBatchPrompt(story, rooms) {
 
 function renderImageBatchPrompt() {
   const includeAll = $("batch-all-rooms").checked;
-  const rooms = project.rooms.filter(room => room.imageMode !== "gallery" && (includeAll || !room.image));
+  const rooms = project.rooms.filter(room => !["gallery","video"].includes(room.imageMode) && (includeAll || !room.image));
   const missing = batchReadiness({ rooms });
   const ready = !missing.length && rooms.length > 0;
   $("batch-missing").replaceChildren(...missing.map(issue => element("li", issue)));
@@ -2968,7 +3133,7 @@ $("batch-drop").addEventListener("drop", event => {
   if (event.dataTransfer.files.length === 1) return previewImageBatch(event.dataTransfer.files[0]);
   $("batch-import-status").textContent = "Lege eine einzelne ZIP-Datei ab.";
 });
-$("apply-image-batch").addEventListener("click", () => {
+$("apply-image-batch").addEventListener("click", async () => {
   if (!stagedImageBatch || stagedImageBatch.story !== project) return;
   const selectedImages = [...$("batch-import-list").querySelectorAll("input:checked")]
     .map(input => stagedImageBatch.images[Number(input.dataset.batchIndex)]);
@@ -2983,7 +3148,7 @@ $("apply-image-batch").addEventListener("click", () => {
   const updates = new Map(selectedImages.map(({ room, image }) => [room.id, image]));
   const rooms = project.rooms.map(room => updates.has(room.id) ? { ...room, image: updates.get(room.id) } : room);
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ ...project, rooms }));
+    await saveProjectSnapshot({ ...project, rooms });
   } catch {
     $("batch-import-status").textContent = "Im Browserspeicher ist nicht genug Platz oder der Zugriff ist gesperrt.";
     return;
@@ -3129,8 +3294,18 @@ $("gallery-next").addEventListener("click", () => {
 function renderRoomImageEditor(room) {
   renderDungeonReference();
   const galleryMode = room.imageMode === "gallery";
-  $("room-image-mode").value = galleryMode ? "gallery" : "single";
-  $("single-image-controls").hidden = galleryMode;
+  const movie=room.imageMode==="video";
+  $("room-image-mode").value=room.imageMode||"single";
+  $("mp4-controls").hidden=!movie;
+  $("mp4-player").replaceChildren();
+  $("mp4-note").textContent="";
+  if(movie){
+    showVideo($("mp4-player"),room.video);
+    $("mp4-alt").value=room.video?.alt??"";
+    $("mp4-remove").hidden=$("mp4-label").hidden=!room.video;
+    if(room.video?.data)$("mp4-note").textContent=room.video.width+" × "+room.video.height+" · "+(room.video.data.length*.75/1e6).toFixed(1)+" MB";
+  }
+  $("single-image-controls").hidden = galleryMode || movie;
   $("gallery-image-controls").hidden = !galleryMode;
   renderGalleryEditor(room);
   $("room-art-hint").value = room.artHint ?? "";
@@ -3341,7 +3516,9 @@ function renderGame(focus = true) {
   $("route").textContent = route.slice(-5).map(id => roomName(getRoom(id))).join(" / ");
   $("game-title").textContent = roomName(room);
   $("game-text").textContent = room.text;
-  showRoomImage($("game-illustration"), room.imageMode === "gallery" ? null : room.image);
+  $("game-video").replaceChildren();
+  if(room.imageMode==="video")showVideo($("game-video"),room.video,true);
+  showRoomImage($("game-illustration"), ["gallery","video"].includes(room.imageMode) ? null : room.image);
   renderGameGallery(room);
   $("game-ending").hidden = !room.ending;
   $("game-ending").textContent = room.ending ? "Geschichte beendet" : "";
@@ -3360,6 +3537,7 @@ function setPreview(next) {
   $("editor").hidden = $("dungeon-art-settings").hidden = playing;
   $("game").hidden = !playing;
   $("preview").textContent = playing ? "Zum Editor" : "Vorschau spielen";
+  if(!playing)$("game-video").replaceChildren();else $("mp4-player").querySelector("video")?.pause();
   if (playing) {
     route = [project.start];
     renderGame();
@@ -3743,6 +3921,12 @@ $("file").addEventListener("change", async () => {
   try {
     const { publicationHistory, ...story } = JSON.parse(await file.text());
     const incoming = validate(story);
+    for(const room of incoming.rooms)if(room.video){
+      if(!room.video.data)throw new Error("MP4 fehlt in "+roomName(room));
+      const blob=await (await fetch(room.video.data)).blob();
+      if(blob.size>videoLimit)throw new Error("Video über 50 MB.");
+      Object.assign(room.video,await inspectMp4(blob),{assetId:"video-"+crypto.randomUUID()});
+    }
     const history = readImportedHistory(publicationHistory);
     pendingImport = { incoming, history };
     const title = incoming.title.trim() || "Unbenannte Geschichte";
