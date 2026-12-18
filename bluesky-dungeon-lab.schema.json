@@ -4,148 +4,363 @@
   "title": "Bluesky Dungeon Lab project",
   "description": "Schema for Dungeon Lab project JSON files, including optional publication history.",
   "type": "object",
-  "required": ["version", "title", "start", "rooms"],
+  "required": [
+    "version",
+    "title",
+    "start",
+    "rooms"
+  ],
   "properties": {
-    "version": { "const": 1 },
-    "title": { "type": "string" },
-    "artStyle": { "type": "string", "maxLength": 1600 },
-    "artReference": { "type": "string" },
-    "start": { "type": "string", "minLength": 1 },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "artStyle": {
+      "type": "string",
+      "maxLength": 1600
+    },
+    "artReference": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "minLength": 1
+    },
     "rooms": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/room" }
+      "items": {
+        "$ref": "#/$defs/room"
+      }
     },
-    "publicationHistory": { "$ref": "#/$defs/publicationHistory" }
+    "publicationHistory": {
+      "$ref": "#/$defs/publicationHistory"
+    }
   },
   "$defs": {
     "room": {
       "type": "object",
-      "required": ["id", "title", "text", "x", "y", "exits"],
+      "required": [
+        "id",
+        "title",
+        "text",
+        "x",
+        "y",
+        "exits"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "title": { "type": "string" },
-        "text": { "type": "string" },
-        "x": { "type": "number", "minimum": 0, "maximum": 5000 },
-        "y": { "type": "number", "minimum": 0, "maximum": 5000 },
-        "ending": { "type": "boolean" },
-        "contentWarning": { "type": "string", "enum": ["nudity", "sexual", "porn"] },
-        "artHint": { "type": "string", "maxLength": 1600 },
-        "imageMode": { "enum": ["single", "gallery"], "default": "single" },
-        "image": { "$ref": "#/$defs/roomImage" },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "ending": {
+          "type": "boolean"
+        },
+        "contentWarning": {
+          "type": "string",
+          "enum": [
+            "nudity",
+            "sexual",
+            "porn"
+          ]
+        },
+        "artHint": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "imageMode": {
+          "enum": [
+            "single",
+            "gallery",
+            "video"
+          ],
+          "default": "single"
+        },
+        "image": {
+          "$ref": "#/$defs/roomImage"
+        },
         "galleryImages": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/galleryImage" }
+          "items": {
+            "$ref": "#/$defs/galleryImage"
+          }
         },
         "exits": {
           "type": "array",
-          "items": { "$ref": "#/$defs/exit" }
+          "items": {
+            "$ref": "#/$defs/exit"
+          }
+        },
+        "video": {
+          "type": "object",
+          "required": [
+            "assetId",
+            "width",
+            "height",
+            "alt",
+            "data"
+          ],
+          "properties": {
+            "assetId": {
+              "type": "string",
+              "pattern": "^video-[a-zA-Z0-9-]{1,80}$"
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16384
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16384
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^data:video/mp4;base64,[A-Za-z0-9+/]+={0,2}$",
+              "maxLength": 66666690
+            }
+          }
         }
       },
       "additionalProperties": true
     },
     "exit": {
       "type": "object",
-      "required": ["label", "to"],
+      "required": [
+        "label",
+        "to"
+      ],
       "properties": {
-        "label": { "type": "string" },
-        "to": { "type": "string", "minLength": 1 }
+        "label": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "additionalProperties": true
     },
     "roomImage": {
       "type": "object",
-      "required": ["data", "alt", "width", "height"],
+      "required": [
+        "data",
+        "alt",
+        "width",
+        "height"
+      ],
       "properties": {
         "data": {
           "type": "string",
           "maxLength": 175000,
           "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
         },
-        "alt": { "type": "string", "maxLength": 500 },
-        "width": { "type": "integer", "minimum": 1, "maximum": 960 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 960 }
+        "alt": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 960
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 960
+        }
       },
       "additionalProperties": true
     },
     "galleryImage": {
       "type": "object",
-      "required": ["assetId", "data", "alt", "width", "height"],
+      "required": [
+        "assetId",
+        "data",
+        "alt",
+        "width",
+        "height"
+      ],
       "properties": {
-        "assetId": { "type": "string", "minLength": 1 },
-        "title": { "type": "string", "maxLength": 120 },
-        "artist": { "type": "string", "maxLength": 100 },
-        "source": { "type": "string", "maxLength": 300 },
+        "assetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "artist": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 300
+        },
         "data": {
           "type": "string",
           "maxLength": 2700000,
           "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
         },
-        "alt": { "type": "string", "maxLength": 500 },
-        "width": { "type": "integer", "minimum": 1, "maximum": 4000 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 4000 }
+        "alt": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        }
       },
       "additionalProperties": true
     },
     "publicationHistory": {
       "type": "object",
-      "required": ["version", "account", "publications"],
+      "required": [
+        "version",
+        "account",
+        "publications"
+      ],
       "properties": {
-        "version": { "const": 1 },
-        "account": { "type": "string", "minLength": 1 },
+        "version": {
+          "const": 1
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1
+        },
         "publications": {
           "type": "array",
-          "items": { "$ref": "#/$defs/publication" }
+          "items": {
+            "$ref": "#/$defs/publication"
+          }
         }
       },
       "additionalProperties": true
     },
     "publication": {
       "type": "object",
-      "required": ["title", "posts"],
+      "required": [
+        "title",
+        "posts"
+      ],
       "properties": {
-        "title": { "type": "string" },
-        "complete": { "type": "boolean" },
-        "removalStarted": { "type": "boolean" },
-        "removalComplete": { "type": "boolean" },
+        "title": {
+          "type": "string"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "removalStarted": {
+          "type": "boolean"
+        },
+        "removalComplete": {
+          "type": "boolean"
+        },
         "posts": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/publishedPost" }
+          "items": {
+            "$ref": "#/$defs/publishedPost"
+          }
         }
       },
       "additionalProperties": true
     },
     "publishedPost": {
       "type": "object",
-      "required": ["key", "room", "record"],
+      "required": [
+        "key",
+        "room",
+        "record"
+      ],
       "properties": {
-        "key": { "type": "string", "pattern": "^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$" },
+        "key": {
+          "type": "string",
+          "pattern": "^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$"
+        },
         "room": {
           "type": "object",
-          "required": ["title"],
-          "properties": { "title": { "type": "string" } },
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          },
           "additionalProperties": true
         },
         "record": {
           "type": "object",
-          "required": ["$type", "text", "createdAt"],
+          "required": [
+            "$type",
+            "text",
+            "createdAt"
+          ],
           "properties": {
-            "$type": { "const": "app.bsky.feed.post" },
-            "text": { "type": "string" },
-            "createdAt": { "type": "string" }
+            "$type": {
+              "const": "app.bsky.feed.post"
+            },
+            "text": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            }
           },
           "additionalProperties": true
         },
-        "removed": { "type": "boolean" },
+        "removed": {
+          "type": "boolean"
+        },
         "receipt": {
           "type": "object",
-          "required": ["uri", "cid", "account"],
+          "required": [
+            "uri",
+            "cid",
+            "account"
+          ],
           "properties": {
-            "uri": { "type": "string" },
-            "cid": { "type": "string" },
-            "account": { "type": "string" }
+            "uri": {
+              "type": "string"
+            },
+            "cid": {
+              "type": "string"
+            },
+            "account": {
+              "type": "string"
+            }
           },
           "additionalProperties": true
         }
