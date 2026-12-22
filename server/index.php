@@ -1,0 +1,105 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/projects.php';
+require __DIR__.'/publish.php';
+require __DIR__.'/catalog.php';
+require __DIR__.'/auth.php';
+require __DIR__.'/users.php';
+require __DIR__.'/accounts.php';
+require __DIR__.'/mcp.php';
+
+/** Sendet JSON mit optionalem HTTP-Status und beendet die Anfrage. */
+function respond(array $data, int $code = 200): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode($data);
+    exit;
+}
+
+/** Liest den JSON-Body ohne Parameter und liefert ein Array. */
+function requestBody(): array {
+    $data = json_decode(file_get_contents('php://input'),true,512,JSON_THROW_ON_ERROR);
+    check(is_array($data));
+    return $data;
+}
+
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
+try {
+    $file = getenv('LAB_CONFIG');
+    if (!$file) $file = '/etc/dungeon/config.php';
+    $config = require $file;
+    $path = parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
+    $root = dirname(__DIR__);
+    if (PHP_SAPI === 'cli-server' && str_starts_with($path,'/spielen/')) {
+        $publicFile = '';
+        if ($path === '/spielen/') $publicFile = $config['public'].'/catalog.html';
+        elseif (preg_match('~^/spielen/([a-z0-9]+(?:-[a-z0-9]+)*)/(?:index\\.html)?$~D',$path,$match)) {
+            $publicFile = $config['public'].'/named/'.$match[1].'/index.html';
+        } elseif (preg_match('~^/spielen/media/([a-f0-9]{64}\\.(?:jpg|mp4))$~D',$path,$match)) {
+            $media = $config['public'].'/media/'.$match[1];
+            if (!is_file($media)) respond([],404);
+            $type = 'image/jpeg';
+            if (str_ends_with($media,'.mp4')) $type = 'video/mp4';
+            header('Content-Type: '.$type);
+            readfile($media);
+            exit;
+        }
+        if (!$publicFile || !is_file($publicFile)) respond([],404);
+        header('Content-Type: text/html; charset=utf-8');
+        readfile($publicFile);
+        exit;
+    }
+    if ($path === '/play' || str_starts_with($path,'/play/')) respond([],404);
+    if (isset($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN'] !== $config['origin']) respond(['error'=>'Origin'],403);
+    $db = database($config);
+    if ($path === '/mcp') mcp($config,$db);
+    if (str_starts_with($path,'/.well-known/') || str_starts_with($path,'/oauth/')) oauth($path,$config,$db);
+    if (in_array($path,['/login','/account','/users','/logout'],true)) accountPage($path,$config,$db);
+    $actor = requireSession($path,$config,$db);
+    if ($path === '/' || $path === '/index.html') {
+        header('Content-Type: text/html; charset=utf-8');
+        $storageId = $actor['id'];
+        if ($actor['username'] === strtolower($config['user'])) $storageId = '';
+        $meta = '<meta name="lab-host" content="central" data-id="'.escapeHtml($storageId).'" data-role="'.escapeHtml($actor['role_code'])
+            .'" data-name="'.escapeHtml($actor['display_name']).'" data-csrf="'.$actor['csrf'].'">';
+        echo str_replace('<!--lab-host-->',$meta,file_get_contents($root.'/index.html'));
+        exit;
+    }
+    $types = ['/favicon.svg'=>'image/svg+xml','/apple-touch-icon.png'=>'image/png','/favicon-32.png'=>'image/png','/bluesky-dungeon-lab.schema.json'=>'application/json'];
+    if (isset($types[$path])) {
+        header('Content-Type: '.$types[$path]);
+        readfile($root.$path);
+        exit;
+    }
+    if ($path !== '/api') respond(['error'=>'Nicht gefunden'],404);
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_DUNGEON'] ?? '') !== 'editor') respond([],403);
+    verifyCsrf($actor,$_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    $a = requestBody();
+    $action = $a['action'] ?? '';
+    if ($action === 'list') respond(['projects'=>projects($db)]);
+    if ($action === 'read') {
+        $result = readProject($db,$a['id']);
+        convertStory($result['project'],$config['private'],true);
+        respond($result);
+    }
+    if ($actor['role_code'] === 'reader') respond(['error'=>'Nur Lesezugriff'],403);
+    if ($action === 'save') {
+        validateStory($a['project']);
+        convertStory($a['project'],$config['private'],false);
+        respond(putProject($db,$a['project'],$a['id'] ?? null,$a['revision'] ?? null));
+    }
+    if ($action === 'publish') respond(publish($db,$config,$a['id'],$a['revision']));
+    respond([],400);
+} catch (DomainException $error) {
+    $code = 422;
+    if (str_starts_with($error->getMessage(),'Versionskonflikt')) $code = 409;
+    respond(['error'=>$error->getMessage()],$code);
+} catch (JsonException|TypeError $error) {
+    respond(['error'=>'Anfragedaten ungültig'],400);
+} catch (Throwable $error) {
+    error_log('Dungeon: '.$error->getMessage());
+    respond(['error'=>'Serverfehler'],500);
+}

@@ -2,6 +2,8 @@
 
 Static frontend for creating and previewing branching story posts for Bluesky.
 
+The optional [Tiger installation](TIGER.md) adds private drafts, OAuth-protected MCP tools and public HTML game releases. The static editor remains usable on its own.
+
 ## GitHub Pages
 
 The entry point is `index.html`. To publish it, choose **Settings → Pages → Deploy from a branch**, then select `main` and `/(root)`.

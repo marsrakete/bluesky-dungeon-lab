@@ -1,0 +1,36 @@
+CREATE TABLE IF NOT EXISTS projects (
+ id CHAR(24) PRIMARY KEY,
+ title TEXT NOT NULL,
+ revision INTEGER NOT NULL,
+ story LONGTEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lab_users (
+ id CHAR(32) PRIMARY KEY,
+ username VARCHAR(80) NOT NULL UNIQUE,
+ display_name VARCHAR(160) NOT NULL,
+ email VARCHAR(254) NOT NULL,
+ role_code VARCHAR(12) NOT NULL,
+ password_hash VARCHAR(255) NOT NULL,
+ active INTEGER NOT NULL DEFAULT 1,
+ temporary INTEGER NOT NULL DEFAULT 0,
+ generation INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS lab_sessions (
+ digest CHAR(64) PRIMARY KEY,
+ user_id CHAR(32) NOT NULL,
+ generation INTEGER NOT NULL,
+ last_seen BIGINT NOT NULL,
+ expires BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lab_failures (
+ address_hash CHAR(64) NOT NULL,
+ expires BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lab_grants (
+ digest CHAR(64) PRIMARY KEY,
+ user_id CHAR(32) NOT NULL,
+ generation INTEGER NOT NULL,
+ kind VARCHAR(12) NOT NULL,
+ expires BIGINT NOT NULL,
+ challenge VARCHAR(128) NOT NULL
+);

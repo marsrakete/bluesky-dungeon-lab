@@ -1,0 +1,262 @@
+const {chromium} = require("playwright");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const {spawn,execFileSync} = require("node:child_process");
+const assert = require("node:assert/strict");
+const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"lab-"));
+const base = "http://127.0.0.1:18473";
+const source = "Spielgeschichten/0713-Kurzfassung.json";
+const story = JSON.parse(fs.readFileSync(source));
+const redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
+const secret = crypto.randomBytes(24).toString("hex");
+const credentials = {username:"tester",password:secret};
+const env = {...process.env,LAB_CONFIG:path.resolve("tests/local.php"),LAB_TEST_DIR:dir,LAB_TEST_URL:base,LAB_SECRET:secret};
+env.LAB_HASH = execFileSync("php",["-r","echo password_hash(getenv('LAB_SECRET'),PASSWORD_DEFAULT);"],{env}).toString();
+fs.mkdirSync(dir+"/www/play",{recursive:true});
+execFileSync("php",["server/setup.php",env.LAB_CONFIG,source],{env});
+assert.equal(fs.readdirSync(dir+"/assets").filter(isMp4).length,5);
+const server = spawn("php",["-d","memory_limit=512M","-d","post_max_size=128M","-S","127.0.0.1:18473","-t",dir+"/www",path.resolve("server/index.php")],{env,stdio:["ignore","ignore",fs.openSync(dir+"/log","w")],windowsHide:true});
+let token, browser;
+console.log(dir);
+
+/** Erkennt MP4-Dateinamen. Eingabe Name, Rückgabe bool. */
+function isMp4(name) {return name.endsWith(".mp4")}
+
+/** Prüft OAuth samt PKCE und Code-Wiederverwendung. Keine Parameter, Promise ohne Ergebnis. */
+async function authenticate() {
+  assert.equal((await fetch(base+"/mcp")).status,401);
+  assert.equal((await fetch(base+"/api")).status,401);
+  const verifier = crypto.randomBytes(40).toString("hex");
+  const common = {client_id:"dungeon-chatgpt",redirect_uri:redirect,resource:base+"/mcp"};
+  const query = new URLSearchParams({...common,state:"test",scope:"dungeon",response_type:"code",code_challenge_method:"S256",code_challenge:crypto.createHash("sha256").update(verifier).digest("base64url")});
+  const consentURL = base+"/oauth/authorize?"+query;
+  const initial = await fetch(consentURL,{redirect:"manual"});
+  assert.equal(initial.status,303);
+  const login = await fetch(base+initial.headers.get("location"),{method:"POST",headers:{Origin:base},body:new URLSearchParams(credentials),redirect:"manual"});
+  assert.equal(login.status,303);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const consent = await fetch(base+login.headers.get("location"),{headers:{Cookie:cookie}});
+  const csrf = (await consent.text()).match(/name="csrf" value="([a-f0-9]+)"/)[1];
+  const auth = await fetch(consentURL,{method:"POST",headers:{Cookie:cookie,Origin:base},body:new URLSearchParams({allow:"yes",csrf}),redirect:"manual"});
+  assert.equal(auth.status,303);
+  const code = new URL(auth.headers.get("location")).searchParams.get("code");
+  const body = new URLSearchParams({...common,code,code_verifier:verifier,client_secret:secret,grant_type:"authorization_code"});
+  const result = await fetch(base+"/oauth/token",{method:"POST",body});
+  const pair=await result.json();
+  token = pair.access_token;
+  assert.ok(token);
+  assert.equal((await fetch(base+"/oauth/token",{method:"POST",body})).status,400);
+  const refresh = new URLSearchParams({...common,client_secret:secret,grant_type:"refresh_token",refresh_token:pair.refresh_token});
+  const rotated=await fetch(base+"/oauth/token",{method:"POST",body:refresh});
+  assert.equal(rotated.status,200);
+  token=(await rotated.json()).access_token;
+  assert.equal((await fetch(base+"/oauth/token",{method:"POST",body:refresh})).status,400);
+}
+
+/** Sendet Methode und Parameter. Rückgabe Promise mit MCP-Ergebnis. */
+async function rpc(method,params={}) {
+  const response = await fetch(base+"/mcp",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+  assert.equal(response.status,200);
+  return (await response.json()).result;
+}
+
+/** Akzeptiert lokale Testdialoge. Eingabe Dialog, Promise ohne Ergebnis. */
+async function accept(dialog) {await dialog.accept()}
+
+/** Sperrt externe Browseranfragen. Eingabe Route, Promise ohne Ergebnis. */
+async function localOnly(route) {
+  if (route.request().url().startsWith(base+"/")) await route.continue();
+  else await route.abort();
+}
+
+/** Erstellt ein isoliertes Profil mit optionalen Zugangsdaten. Liefert Promise mit Seite. */
+async function profile(options={}) {
+  const ctx=await browser.newContext(options);
+  await ctx.route("**/*",localOnly);
+  const p=await ctx.newPage();
+  p.setDefaultTimeout(25000);
+  p.on("dialog",accept);
+  p.on("pageerror",console.error);
+  return p;
+}
+
+/** Öffnet den zentralen Entwurf auf der übergebenen Seite. Promise ohne Ergebnis. */
+async function load(p) {
+  await p.click("#project-menu summary");
+  await p.click("#central-open");
+  await p.click("#central-load");
+  await p.getByText("Entwurf geladen.",{exact:true}).waitFor();
+  await p.click("#central-dialog form button");
+}
+
+/** Prüft laufende Wiedergabe im sichtbaren Artikel. Keine Parameter, Rückgabe bool. */
+function playing() {
+  const v=document.querySelector("article:not([hidden]) video");
+  return v && v.currentTime>0 && v.videoWidth>0;
+}
+
+/** Spielt alle Ausgänge im veröffentlichten HTML. Eingabe Spielseite, Promise ohne Ergebnis. */
+async function play(p) {
+  await p.click("header button");
+  const ids=new Map();
+  for (const [i,r] of story.rooms.entries()) ids.set(r.id,"#r"+i);
+  let count=0;
+  for (const r of story.rooms) {
+    const selector=ids.get(r.id);
+    await p.goto(p.url().split("#")[0]+selector);
+    await p.waitForSelector(selector+":visible");
+    assert.equal(await p.textContent(selector+" p"),r.text);
+    if (r.imageMode==="video") await p.waitForFunction(playing);
+    const links=p.locator(selector+" a");
+    const exits=[...r.exits];
+    if (r.ending) exits.push({to:story.start});
+    assert.equal(await links.count(),exits.length);
+    for (const [i,e] of exits.entries()) {
+      if(i) await p.goto(p.url().split("#")[0]+selector);
+      await links.nth(i).click();
+      await p.waitForSelector(ids.get(e.to)+":visible");
+      count++;
+    }
+  }
+  console.log("Spiel OK",ids.size,count);
+}
+
+/** Meldet eine Seite mit Benutzername und Passwort an. Promise ohne Ergebnis. */
+async function signIn(p,username,password) {
+  await p.goto(base);
+  await p.fill('[name="username"]',username);
+  await p.fill('[name="password"]',password);
+  await p.click('button:text("Anmelden")');
+}
+
+/** Testet Kontoanlage, Passwortpflicht, Rollen, Sperrung und Logout. Eingabe Adminseite, Promise ohne Ergebnis. */
+async function accounts(admin) {
+  await admin.click("#project-menu summary");
+  await admin.click("#lab-users");
+  const form=admin.locator("details").first();
+  await form.locator('[name="username"]').fill("reader");
+  await form.locator('[name="displayName"]').fill("Test Lesekonto");
+  await form.locator('[value="create"]').click();
+  const temporary=await admin.textContent("#temporary");
+  const reader=await profile();
+  await signIn(reader,"reader",temporary);
+  await reader.waitForURL(base+"/account");
+  assert.equal((await reader.request.post(base+"/api")).status(),401);
+  await reader.fill('[name="currentPassword"]',temporary);
+  await reader.fill('[name="newPassword"]',secret);
+  await reader.fill('[name="confirmPassword"]',secret);
+  await reader.click('button:text("Passwort speichern")');
+  await reader.waitForURL(/login.*changed/);
+  await signIn(reader,"reader",secret);
+  await reader.waitForSelector("#project-menu");
+  assert.equal(await reader.locator("#lab-users").count(),0);
+  const csrf=await reader.getAttribute('meta[name="lab-host"]',"data-csrf");
+  const options={headers:{"X-Dungeon":"editor","X-CSRF-Token":csrf},data:{action:"save"}};
+  assert.equal((await reader.request.post(base+"/api",options)).status(),403);
+  assert.equal((await reader.request.get(base+"/users")).status(),403);
+  assert.equal((await reader.request.post(base+"/api",{headers:{"X-Dungeon":"editor"},data:{action:"list"}})).status(),403);
+  options.data.action="list";
+  assert.equal((await reader.request.post(base+"/api",options)).status(),200);
+  const row=admin.locator("main > details").filter({hasText:"reader ·"});
+  await row.locator("summary").first().click();
+  await row.locator('[name="active"]').uncheck();
+  await row.locator('[value="edit"]').click();
+  await admin.getByText("Konto gespeichert.").waitFor();
+  assert.equal((await reader.request.post(base+"/api",options)).status(),401);
+  await admin.goto(base+"/users");
+  await row.locator("summary").first().click();
+  await row.locator('[name="active"]').check();
+  await row.locator('[name="role"]').selectOption("editor");
+  await row.locator('[value="edit"]').click();
+  await admin.getByText("Konto gespeichert.").waitFor();
+  await signIn(reader,"reader",secret);
+  await reader.waitForSelector("#central-publish",{state:"attached"});
+  assert.equal(await reader.locator("#central-publish").getAttribute("hidden"),null);
+  await row.locator("summary").first().click();
+  await row.locator("details summary").click();
+  await row.locator('[value="reset"]').click();
+  await admin.waitForSelector("#temporary");
+  assert.equal((await reader.request.post(base+"/api",options)).status(),401);
+  await admin.click('button:text("Abmelden")');
+  await admin.waitForURL(base+"/login");
+  assert.equal((await admin.request.post(base+"/api")).status(),401);
+  console.log("Konten, Passwortpflicht, Rollen, CSRF, Sperre und Logout OK");
+}
+
+/** Führt die lokale Abnahme aus. Keine Parameter, Promise ohne Ergebnis. */
+async function run() {
+  await new Promise(waitForServer);
+  assert.equal(server.exitCode,null);
+  await authenticate();
+  assert.ok((await rpc("initialize")).serverInfo);
+  assert.equal((await rpc("tools/list")).tools.length,3);
+  const {id}=(await rpc("tools/call",{name:"list_projects"})).structuredContent.projects[0];
+  const read={name:"read_project",arguments:{id}};
+  const before=(await rpc("tools/call",read)).structuredContent;
+  browser=await chromium.launch({channel:"msedge",headless:true});
+  const a=await profile();
+  const b=await profile();
+  await signIn(a,"tester",secret);
+  await accounts(a);
+  await signIn(a,"tester",secret);
+  await signIn(b,"tester",secret);
+  await a.setInputFiles("#file",source);
+  await a.click("#confirm-import");
+  await a.waitForSelector("#import-dialog",{state:"hidden"});
+  assert.equal(await a.inputValue("#room-text"),story.rooms[0].text);
+  await a.click("#project-menu summary");
+  const download=a.waitForEvent("download");
+  await a.click("#html-export");
+  const file=await download;
+  assert.ok(fs.readFileSync(await file.path(),"utf8").includes("data:video/mp4;base64,"));
+  console.log("JSON-Import und HTML-Download OK");
+  await load(a);
+  await load(b);
+  await b.reload();
+  await b.waitForSelector("#lab-account",{state:"attached"});
+  assert.equal(await b.inputValue("#room-text"),story.rooms[0].text);
+  await a.click("#project-menu summary");
+  await a.click("#central-publish");
+  await a.waitForSelector("#central-link:visible");
+  const url=await a.getAttribute("#central-link","href");
+  const html=await (await fetch(url)).text();
+  const update={name:"update_scene",arguments:{id,revision:2,sceneId:"start",changes:{text:"MCP Test"}}};
+  assert.equal((await rpc("tools/call",update)).structuredContent.revision,3);
+  assert.match((await rpc("tools/call",update)).content[0].text,/Versionskonflikt/);
+  before.project.rooms[0].text="MCP Test";
+  assert.deepEqual((await rpc("tools/call",read)).structuredContent.project,before.project);
+  await b.click("#project-menu summary");
+  await b.click("#central-open");
+  await b.click("#central-save");
+  await b.getByText(/Versionskonflikt/).first().waitFor();
+  await b.click("#central-dialog form button");
+  await load(b);
+  assert.equal(await b.inputValue("#room-text"),"MCP Test");
+  assert.equal(await (await fetch(url)).text(),html);
+  console.log("OAuth, Editor, MCP, Konflikte, Snapshot OK");
+  const guest=await profile();
+  await guest.goto(url);
+  await play(guest);
+  await b.click("#project-menu summary");
+  await b.click("#central-publish");
+  await b.waitForSelector("#central-link:visible");
+  assert.match(await (await fetch(url)).text(),/MCP Test/);
+  console.log("Erneute Veröffentlichung OK");
+  await b.goto(base+"/account");
+  const replacement=crypto.randomBytes(20).toString("hex");
+  await b.fill('[name="currentPassword"]',secret);
+  await b.fill('[name="newPassword"]',replacement);
+  await b.fill('[name="confirmPassword"]',replacement);
+  await b.click('button:text("Passwort speichern")');
+  await b.waitForURL(/login.*changed/);
+  assert.equal((await a.request.post(base+"/api")).status(),401);
+  assert.equal((await fetch(base+"/mcp",{headers:{Authorization:"Bearer "+token}})).status,401);
+  console.log("Passwortwechsel entzieht Sitzungen und MCP-Zugriff OK");
+}
+
+/** Wartet kurz auf PHP. Eingabe Promise-Resolver, keine Rückgabe. */
+function waitForServer(resolve) {setTimeout(resolve,700)}
+/** Schließt lokale Prozesse. Keine Parameter, Promise ohne Ergebnis. */
+async function finish() {server.kill();await browser?.close()}
+run().finally(finish);

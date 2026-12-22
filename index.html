@@ -54,6 +54,8 @@ nav, .actions { display: flex; gap: .55rem; flex-wrap: wrap; }
 .project-menu[open] > summary { border-color: var(--accent); }
 .project-menu-items { position: absolute; z-index: 20; top: calc(100% + .4rem); right: 0; min-width: 15rem; display: grid; gap: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; background: #191c30; box-shadow: 0 .6rem 1.5rem #0008; }
 .project-menu-items button, .project-menu-items a { width: 100%; text-align: left; white-space: nowrap; }
+.project-menu-items { max-height: 74dvh; overflow-y: auto; }
+#lab-account { max-width: 17rem; overflow-wrap: anywhere; white-space: normal; }
 #catalog-links ul { list-style: none; display: grid; gap: .45rem; margin: .55rem 0; padding: 0; }
 #catalog-links li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .55rem; background: #1a1e32; overflow-wrap: anywhere; }
 main { max-width: 1540px; margin: auto; padding: 1.2rem clamp(.75rem, 3vw, 2.5rem) 2rem; }
@@ -117,6 +119,10 @@ body:has(#large-map[open]) { overflow: hidden; }
 .export-download { display: inline-flex; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--accent); text-decoration: none; }
 #export-json { font-family: ui-monospace, monospace; }
 .post-dialog::backdrop { background: #090b18bd; }
+#central-dialog { padding: 1.25rem; width: min(38rem, 95vw); overflow-wrap: anywhere; }
+#central-dialog button { margin: .25rem 0; }
+#central-dialog select { width: 100%; }
+#central-link { color: #ffcd78; }
 .post-intro { padding: .8rem 1rem; display: grid; gap: .75rem; }
 .post-intro p { color: var(--muted); }
 .post-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .75rem; padding: 0 1rem 1rem; }
@@ -210,6 +216,31 @@ body:has(#large-map[open]) { overflow: hidden; }
 <div class="panel-head"><div><h2>Spielvorschau</h2><p id="route"></p></div><button id="restart">Neu starten</button></div>
 <div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><div id="game-video"></div><img id="game-illustration" class="room-illustration" hidden><div id="game-gallery" hidden><button id="gallery-prev" type="button" aria-label="Vorheriges Bild">‹</button><img id="game-gallery-image" class="room-illustration" alt=""><span id="game-gallery-count"></span><button id="gallery-next" type="button" aria-label="Nächstes Bild">›</button></div><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
 </section>
+<!--lab-host-->
+<template id="lab-account-actions">
+  <a class="export-download" href="/account" id="lab-account">Mein Konto</a>
+  <a class="export-download" href="/users" id="lab-users">Benutzerverwaltung</a>
+  <form method="post" action="/logout"><input type="hidden" name="csrf"><button id="lab-logout">Abmelden</button></form>
+</template>
+<template id="central-actions">
+  <a class="export-download" href="/spielen/" target="_blank" rel="noopener">Veröffentlichte Geschichten</a>
+  <button type="button" id="central-open" aria-haspopup="dialog">Zentrale Projekte</button>
+  <button type="button" id="central-publish" aria-haspopup="dialog">Spiel veröffentlichen</button>
+</template>
+<template id="central-option"><option></option></template>
+<dialog id="central-dialog" class="post-dialog" aria-labelledby="central-title">
+  <h2 id="central-title">Zentrale Projekte</h2>
+  <p id="central-current"></p>
+  <p>Änderungen bleiben bis zum zentralen Speichern in diesem Browser. Zum Übernehmen von Änderungen aus der Werkstatt den Entwurf erneut laden.</p>
+  <label>Entwürfe auf Tiger <select id="central-list"></select></label>
+  <p><button id="central-load">Auswahl laden</button>
+  <button id="central-create">Als neuen Entwurf speichern</button></p>
+  <p><button id="central-save" class="primary">Zentral speichern</button>
+  <button id="central-release">Spiel veröffentlichen</button></p>
+  <p id="central-message" role="status"></p>
+  <p><a id="central-link" hidden target="_blank" rel="noopener"></a></p>
+  <form method="dialog"><button>Schließen</button></form>
+</dialog>
 <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-heading">
 <div class="panel-head"><div><h2 id="post-heading">Bluesky-Vorschau</h2><p id="post-count"></p></div><form method="dialog"><button autofocus>Schließen</button></form></div>
 <div class="post-intro">
@@ -430,6 +461,26 @@ document.addEventListener("keydown", event => {
     projectMenu.querySelector("summary").focus();
   }
 });
+const labActor = document.querySelector('meta[name="lab-host"]')?.dataset;
+let labPrefix = "";
+if (labActor?.id) labPrefix = "dungeon:" + labActor.id + ":";
+// Browserdaten und Bluesky-Konten nach Werkstattkonto trennen.
+const localStorage = {
+  /** Liest den Schlüssel des Kontos. Parameter Schlüssel, Rückgabe String oder null. */
+  getItem(key) { return window.localStorage.getItem(labPrefix + key); },
+  /** Speichert Schlüssel und Wert im aktuellen Konto. Keine Rückgabe. */
+  setItem(key,value) { window.localStorage.setItem(labPrefix + key,value); },
+  /** Entfernt den übergebenen Schlüssel aus dem aktuellen Konto. Keine Rückgabe. */
+  removeItem(key) { window.localStorage.removeItem(labPrefix + key); },
+  /** Liefert die Anzahl aller Browser-Schlüssel. Keine Parameter. */
+  get length() { return window.localStorage.length; },
+  /** Liefert zum Index den Schlüssel des Kontos oder null bei Fremddaten. */
+  key(index) {
+    const name = window.localStorage.key(index);
+    if (name?.startsWith(labPrefix)) return name.slice(labPrefix.length);
+    return null;
+  }
+};
 const storageKey = "bluesky-dungeon-lab-v1";
 const svgNamespace = "http://www.w3.org/2000/svg";
 const maxCoordinate = 5000;
@@ -618,7 +669,7 @@ function status(message) {
   $("status").textContent = message;
 }
 
-const galleryDbName = "bluesky-dungeon-lab-gallery-v1";
+const galleryDbName = labPrefix + "bluesky-dungeon-lab-gallery-v1";
 let galleryDbPromise;
 function galleryDb() {
   if (!galleryDbPromise) galleryDbPromise = new Promise((resolve, reject) => {
@@ -647,19 +698,22 @@ async function galleryAssetGet(assetId) {
     request.onerror = () => reject(request.error);
   });
 }
-async function saveProjectSnapshot(snapshot) {
+/** Speichert Projekt und optionale Serverzuordnung nur im Browser. Promise ohne Ergebnis. */
+async function saveProjectSnapshot(snapshot, binding = null) {
   for (const room of snapshot.rooms) for (const image of assets(room)) {
     if (image.data) await galleryAssetPut(image);
   }
   const meta=({data,...info})=>info;
   const stored={...snapshot,rooms:snapshot.rooms.map(room=>({...room,
     galleryImages:room.galleryImages?.map(meta), video:room.video && meta(room.video)}))};
+  delete stored.localBinding;
+  if (binding) stored.localBinding = binding;
   localStorage.setItem(storageKey, JSON.stringify(stored));
 }
 
 async function save(message = "In diesem Browser gespeichert") {
   try {
-    await saveProjectSnapshot(project);
+    await saveProjectSnapshot(project,central);
     status(message);
   } catch (error) {
     status("Projekt konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
@@ -681,6 +735,10 @@ async function load() {
       if (!image.data) missing.push(image.title || image.assetId);
     }
     if (missing.length) status(missing.length + " Medien fehlen im Browserspeicher. Lade ein JSON-Backup mit den Mediendaten, um sie wiederherzustellen.");
+    if (document.querySelector('meta[name="lab-host"]') && loaded.localBinding) {
+      central = loaded.localBinding;
+    }
+    delete loaded.localBinding;
     return loaded;
   } catch (error) {
     status("Der lokale Stand konnte nicht geladen werden. " + error.message);
@@ -688,7 +746,111 @@ async function load() {
   }
 }
 
+let central = null;
 let project = await load();
+const centralDialog = $("central-dialog");
+
+/** Trennt bei einem Projektwechsel die Serverzuordnung. Keine Parameter oder Rückgabe. */
+function detachCentral() {
+  central = null;
+  $("central-link").hidden = true;
+}
+
+/** Sendet Aktion und optionale Nutzdaten an Tiger. Liefert ein Promise mit der JSON-Antwort. */
+async function centralRequest(action, data = {}) {
+  const response = await fetch("/api", {
+    method:"POST", headers:{"Content-Type":"application/json","X-Dungeon":"editor","X-CSRF-Token":labActor.csrf},
+    body:JSON.stringify({action,...data})
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Server nicht erreichbar");
+  return result;
+}
+
+/** Aktualisiert Liste und aktive Revision. Keine Parameter, Promise ohne Ergebnis. */
+async function refreshCentral() {
+  const list = $("central-list");
+  const result = await centralRequest("list");
+  list.replaceChildren();
+  for (const item of result.projects) {
+    const option = $("central-option").content.firstElementChild.cloneNode(true);
+    option.value = item.id;
+    option.textContent = item.title + " · v" + item.revision + " · " + item.id.slice(-6);
+    if (central && central.id === item.id) option.selected = true;
+    list.append(option);
+  }
+}
+
+/** Verarbeitet den Klick auf eine Projektaktion. Parameter Klickereignis, Promise ohne Ergebnis. */
+async function centralAction(event) {
+  if (publishingStory || deletingStory) return status("Bluesky-Aktion läuft noch.");
+  const action = event.currentTarget.id;
+  const message = $("central-message");
+  const link = $("central-link");
+  if (!centralDialog.open) centralDialog.showModal();
+  centralDialog.inert = true;
+  message.textContent = "Verbinde mit Tiger …";
+  try {
+    if (action === "central-load") {
+      if (!confirm("Den lokalen Stand durch den gewählten Entwurf ersetzen? Ungesicherte Änderungen gehen verloren.")) {
+        message.textContent = "Laden abgebrochen.";
+        return;
+      }
+      const loaded = await centralRequest("read",{id:$("central-list").value});
+      const binding = {id:loaded.id,revision:loaded.revision};
+      await importDungeonBackup(validate(loaded.project),readImportedHistory(),binding);
+      central = binding;
+      message.textContent = "Entwurf geladen.";
+    } else if (action !== "central-open") {
+      const release = action === "central-release" || action === "central-publish";
+      if (release && !confirm("Aktuellen Stand zentral speichern und öffentlich zugänglich machen? Eine frühere Spielversion unter diesem Link wird ersetzt.")) {
+        message.textContent = "Veröffentlichung abgebrochen.";
+        return;
+      }
+      let target = central;
+      if (action === "central-create") target = null;
+      central = await centralRequest("save",{...target,project:validate(project)});
+      await save("Zentral gespeichert · v"+central.revision);
+      link.hidden = true;
+      message.textContent = "Zentral gespeichert.";
+      if (release) {
+        const published = await centralRequest("publish",central);
+        link.href = published.url;
+        link.textContent = published.url;
+        link.hidden = false;
+        message.textContent = "Spiel veröffentlicht.";
+      }
+    } else message.textContent = "";
+    await refreshCentral();
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    centralDialog.inert = false;
+    $("central-save").disabled = !central;
+    $("central-load").disabled = !$("central-list").value;
+    let label = "Nur lokal · zum Bearbeiten eines vorhandenen Entwurfs diesen zuerst laden";
+    if (central) label = "Verbunden · v" + central.revision + " · " + central.id.slice(-6);
+    $("central-current").textContent = project.title + " · " + label;
+  }
+}
+if (labActor) {
+  projectMenu.querySelector(".project-menu-items").prepend($("central-actions").content.cloneNode(true));
+  projectMenu.querySelector(".project-menu-items").append($("lab-account-actions").content.cloneNode(true));
+  $("lab-account").textContent = "Mein Konto · " + labActor.name;
+  window.addEventListener("pageshow",restoreLabPage);
+  $("lab-logout").form.elements.csrf.value = labActor.csrf;
+  if (labActor.role !== "admin") $("lab-users").remove();
+  if (labActor.role === "reader") {
+    for (const name of ["publish","release","save","create"]) $("central-"+name).hidden = true;
+  }
+  for (const name of ["open","publish","load","create","save","release"]) {
+    $("central-"+name).addEventListener("click",centralAction);
+  }
+}
+/** Lädt nach Rückkehr aus dem Seiten-Cache die aktuelle Sitzung. Eingabe Seitenereignis, keine Rückgabe. */
+function restoreLabPage(event) {
+  if (event.persisted) location.reload();
+}
 let deletedRoom;
 let selected = project.start;
 let mapZoom = 1;
@@ -2480,6 +2642,7 @@ $("confirm-load-demo").addEventListener("click", async () => {
   const demo = validate(structuredClone(example));
   try {
     await saveProjectSnapshot(demo);
+    detachCentral();
     project = demo;
     deletedRoom = undefined;
     selected = project.start;
@@ -2511,6 +2674,7 @@ $("confirm-delete-dungeon").addEventListener("click", async () => {
   ] };
   try {
     await saveProjectSnapshot(empty);
+    detachCentral();
     project = empty;
     deletedRoom = undefined;
     selected = project.start;
@@ -3152,7 +3316,7 @@ $("apply-image-batch").addEventListener("click", async () => {
   const updates = new Map(selectedImages.map(({ room, image }) => [room.id, image]));
   const rooms = project.rooms.map(room => updates.has(room.id) ? { ...room, image: updates.get(room.id) } : room);
   try {
-    await saveProjectSnapshot({ ...project, rooms });
+    await saveProjectSnapshot({ ...project, rooms },central);
   } catch {
     $("batch-import-status").textContent = "Im Browserspeicher ist nicht genug Platz oder der Zugriff ist gesperrt.";
     return;
@@ -3886,13 +4050,15 @@ async function recoverEmbeddedPublicationHistory() {
     mergePublicationHistory(history.publications, localStorage.getItem(archiveKey), history.account);
     const { publicationHistory, ...story } = project;
     await saveProjectSnapshot(story);
+    detachCentral();
     project = story;
   } catch (error) {
     status("Veröffentlichungshistorie konnte nicht übernommen werden. " + error.message);
   }
 }
 
-async function importDungeonBackup(incoming, history) {
+/** Übernimmt Projekt, Historie und optionale Serverzuordnung. Promise mit Zahl ergänzter Veröffentlichungen. */
+async function importDungeonBackup(incoming, history, binding = null) {
   if (publishingStory || deletingStory) throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", history.account);
   const oldArchive = history.publications.length ? localStorage.getItem(archiveKey) : null;
@@ -3901,7 +4067,7 @@ async function importDungeonBackup(incoming, history) {
     for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
       if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
     }
-    await saveProjectSnapshot(incoming);
+    await saveProjectSnapshot(incoming,binding);
   } catch (error) {
     if (added) {
       if (oldArchive === null) localStorage.removeItem(archiveKey);
@@ -3909,6 +4075,7 @@ async function importDungeonBackup(incoming, history) {
     }
     throw error;
   }
+  detachCentral();
   project = incoming;
   deletedRoom = undefined;
   selected = project.start;
