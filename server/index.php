@@ -68,7 +68,7 @@ try {
         echo str_replace('<!--lab-host-->',$meta,file_get_contents($root.'/index.html'));
         exit;
     }
-    $types = ['/favicon.svg'=>'image/svg+xml','/apple-touch-icon.png'=>'image/png','/favicon-32.png'=>'image/png','/bluesky-dungeon-lab.schema.json'=>'application/json'];
+    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/favicon.svg'=>'image/svg+xml','/apple-touch-icon.png'=>'image/png','/favicon-32.png'=>'image/png','/bluesky-dungeon-lab.schema.json'=>'application/json'];
     if (isset($types[$path])) {
         header('Content-Type: '.$types[$path]);
         readfile($root.$path);
@@ -80,12 +80,40 @@ try {
     $a = requestBody();
     $action = $a['action'] ?? '';
     if ($action === 'list') respond(['projects'=>projects($db)]);
+    if ($action === 'version') {
+        $loaded=readProject($db,$a['id']);
+        respond(['id'=>$loaded['id'],'revision'=>$loaded['revision']]);
+    }
     if ($action === 'read') {
         $result = readProject($db,$a['id']);
         convertStory($result['project'],$config['private'],true);
         respond($result);
     }
     if ($actor['role_code'] === 'reader') respond(['error'=>'Nur Lesezugriff'],403);
+    if ($action === 'history-projects') {
+        $entries = [];
+        foreach (projects($db) as $entry) {
+            $loaded = readProject($db,$entry['id']);
+            foreach ($loaded['project']['rooms'] as &$room) {
+                $room = array_intersect_key($room,array_flip(['id','title','text','ending','exits']));
+            }
+            unset($room);
+            $entries[] = $loaded;
+        }
+        respond(['projects'=>$entries]);
+    }
+    if ($action === 'history-restore') {
+        $loaded = readProject($db,$a['id']);
+        check($loaded['revision'] === $a['revision'],'Versionskonflikt. Projekt neu laden.');
+        $incoming = storyHistories(['publicationHistory'=>$a['history']]);
+        $merged = mergeStoryHistories(['publicationHistories'=>$incoming],$loaded['project']);
+        if (encode(canonicalValue($merged))===encode(canonicalValue(storyHistories($loaded['project'])))) {
+            respond(['id'=>$loaded['id'],'revision'=>$loaded['revision'],'status'=>'bereits vorhanden']);
+        }
+        $loaded['project']['publicationHistories'] = $merged;
+        respond(putProject($db,$loaded['project'],$loaded['id'],$a['revision'])+['status'=>'Historie ergänzt']);
+    }
+    if ($action === 'import') respond(importProject($db,$config,$a['project']));
     if ($action === 'save') {
         validateStory($a['project']);
         convertStory($a['project'],$config['private'],false);

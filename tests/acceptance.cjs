@@ -86,8 +86,8 @@ async function load(p) {
   await p.click("#project-menu summary");
   await p.click("#central-open");
   await p.click("#central-load");
-  await p.getByText("Entwurf geladen.",{exact:true}).waitFor();
-  await p.click("#central-dialog form button");
+  await p.waitForSelector("#central-dialog",{state:"hidden"});
+  await p.waitForSelector('#project-save-state[data-state="saved"]');
 }
 
 /** Prüft laufende Wiedergabe im sichtbaren Artikel. Keine Parameter, Rückgabe bool. */
@@ -132,7 +132,7 @@ async function signIn(p,username,password) {
 
 /** Testet Kontoanlage, Passwortpflicht, Rollen, Sperrung und Logout. Eingabe Adminseite, Promise ohne Ergebnis. */
 async function accounts(admin) {
-  await admin.click("#project-menu summary");
+  await admin.click("#account-menu summary");
   await admin.click("#lab-users");
   const form=admin.locator("details").first();
   await form.locator('[name="username"]').fill("reader");
@@ -184,6 +184,97 @@ async function accounts(admin) {
   console.log("Konten, Passwortpflicht, Rollen, CSRF, Sperre und Logout OK");
 }
 
+/** Prüft die Wiederherstellung mit isolierten Bluesky-Antworten. Parameter Seite und Projekt-ID, Promise ohne Ergebnis. */
+async function recovery(p,id) {
+  const account="did:plc:zsy7l5koz27jhj6oftwcljx4";
+  const keys=new Map();
+  // Schlüssel unabhängig von dezimalen Ziffern bilden.
+  const alphabet="234567abcdefghijklmnopqrstuvwxyz";
+  for (const [i,room] of story.rooms.entries()) keys.set(room.id,"222222222222"+alphabet[i]);
+  const records=story.rooms.map(room=>{
+    const key=keys.get(room.id);
+    let text=room.title;
+    if(room.id===story.start) text="🏰 "+story.title+" #DungeonStart\n\n"+text;
+    if(room.text.trim()) text+="\n\n"+room.text.trim();
+    if(room.ending) text+="\n\nGeschichte beendet";
+    const record={$type:"app.bsky.feed.post",text,createdAt:"2026-12-22T00:00:00Z",facets:[]};
+    for (const exit of room.exits) {
+      record.text+="\n";
+      const byteStart=new TextEncoder().encode(record.text).length;
+      record.text+=exit.label;
+      record.facets.push({index:{byteStart,byteEnd:new TextEncoder().encode(record.text).length},
+        features:[{$type:"app.bsky.richtext.facet#link",uri:"https://bsky.app/profile/"+account+"/post/"+keys.get(exit.to)}]});
+    }
+    return {uri:"at://"+account+"/app.bsky.feed.post/"+key,cid:"testcid-"+key,value:record};
+  });
+  /** Liefert ausschließlich die lokale Testantwort. Eingabe Route, Promise ohne Ergebnis. */
+  async function fakePosts(route) {await route.fulfill({json:{records}})}
+  await p.route(/\/xrpc\/com.atproto.repo.listRecords/,fakePosts);
+  const before=await rpc("tools/call",{name:"read_project",arguments:{id}});
+  await p.goto(base);
+  await p.click("#publish-menu summary");
+  await p.click("#recover-history");
+  await p.click("#recovery-scan");
+  await p.getByText(/1 eindeutig zugeordnet/).waitFor();
+  const row=p.locator("#recovery-results section").first();
+  assert.equal(await row.locator("select").inputValue(),id);
+  assert.equal(await row.locator("button").isDisabled(),true);
+  await row.locator('[type="checkbox"]').check();
+  await row.locator("button").click();
+  await row.getByText(/Historie ergänzt/).waitFor();
+  const after=(await rpc("tools/call",{name:"read_project",arguments:{id}})).structuredContent;
+  assert.equal(after.project.publicationHistories[0].publications[0].posts.length,25);
+  const clean={...after.project};delete clean.publicationHistories;
+  assert.deepEqual(clean,before.structuredContent.project);
+  const metadata=await p.getAttribute('meta[name="lab-host"]',"data-csrf");
+  const wrong=await p.request.post(base+"/api",{headers:{"X-Dungeon":"editor","X-CSRF-Token":metadata},
+    data:{action:"history-restore",id,revision:before.structuredContent.revision,history:after.project.publicationHistories[0]}});
+  assert.equal(wrong.status(),409);
+  await p.click("#recovery-scan");
+  await p.getByText(/1 eindeutig zugeordnet/).waitFor();
+  await row.locator('[type="checkbox"]').check();
+  await row.locator("button").click();
+  await row.getByText(/bereits vorhanden/).waitFor();
+  assert.equal((await rpc("tools/call",{name:"read_project",arguments:{id}})).structuredContent.revision,after.revision);
+  console.log("Historienvorschau, Prüfung, zentraler Import, Konflikt und Wiederholung OK");
+}
+
+/** Prüft Autospeicherung, Übernahme von MCP-Änderungen und Wiederherstellung nach Netzfehlern. Parameter zwei Seiten, Projekt-ID und öffentliche URL. Rückgabe Promise. */
+async function autosave(p,other,id,url) {
+  await p.click("#history-recovery-dialog form button");
+  await load(p);
+  await p.fill("#room-text","Automatisch gespeichert");
+  await p.waitForSelector('#project-save-state[data-state="saved"]');
+  let latest=(await rpc("tools/call",{name:"read_project",arguments:{id}})).structuredContent;
+  assert.equal(latest.project.rooms[0].text,"Automatisch gespeichert");
+  await p.reload();
+  await p.waitForSelector('#project-save-state[data-state="saved"]');
+  assert.equal(await p.inputValue("#room-text"),"Automatisch gespeichert");
+  await other.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await other.waitForFunction(()=>document.querySelector("#room-text").value==="Automatisch gespeichert");
+  let offline=true;
+  /** Simuliert einen Netzfehler nur beim Projektspeichern. Parameter Route, Rückgabe Promise. */
+  async function simulateOffline(route) {
+    const data=route.request().postDataJSON();
+    if(offline && data.action==="save")await route.abort();
+    else await route.continue();
+  }
+  await p.route(base+"/api",simulateOffline);
+  await p.fill("#room-text","Offline Entwurf");
+  await p.waitForSelector('#project-save-state[data-state="error"]');
+  await p.reload();
+  await p.waitForSelector("#project-recovery:visible");
+  assert.equal(await p.inputValue("#room-text"),"Offline Entwurf");
+  offline=false;
+  await p.click("#project-retry");
+  await p.waitForSelector('#project-save-state[data-state="saved"]');
+  latest=(await rpc("tools/call",{name:"read_project",arguments:{id}})).structuredContent;
+  assert.equal(latest.project.rooms[0].text,"Offline Entwurf");
+  assert.ok(!(await (await fetch(url)).text()).includes("Offline Entwurf"));
+  await p.unroute(base+"/api",simulateOffline);
+  console.log("Automatische Speicherung, Serverstand nach Reload, Geräteabgleich und Offline-Wiederherstellung OK");
+}
+
 /** Führt die lokale Abnahme aus. Keine Parameter, Promise ohne Ergebnis. */
 async function run() {
   await new Promise(waitForServer);
@@ -205,7 +296,7 @@ async function run() {
   await a.click("#confirm-import");
   await a.waitForSelector("#import-dialog",{state:"hidden"});
   assert.equal(await a.inputValue("#room-text"),story.rooms[0].text);
-  await a.click("#project-menu summary");
+  await a.click("#publish-menu summary");
   const download=a.waitForEvent("download");
   await a.click("#html-export");
   const file=await download;
@@ -214,35 +305,41 @@ async function run() {
   await load(a);
   await load(b);
   await b.reload();
-  await b.waitForSelector("#lab-account",{state:"attached"});
+  await b.waitForSelector('#project-save-state[data-state="saved"]');
   assert.equal(await b.inputValue("#room-text"),story.rooms[0].text);
-  await a.click("#project-menu summary");
+  await a.click("#publish-menu summary");
   await a.click("#central-publish");
   await a.waitForSelector("#central-link:visible");
   const url=await a.getAttribute("#central-link","href");
   const html=await (await fetch(url)).text();
-  const update={name:"update_scene",arguments:{id,revision:2,sceneId:"start",changes:{text:"MCP Test"}}};
-  assert.equal((await rpc("tools/call",update)).structuredContent.revision,3);
+  const revision=(await rpc("tools/call",read)).structuredContent.revision;
+  const update={name:"update_scene",arguments:{id,revision,sceneId:"start",changes:{text:"MCP Test"}}};
+  assert.equal((await rpc("tools/call",update)).structuredContent.revision,revision+1);
   assert.match((await rpc("tools/call",update)).content[0].text,/Versionskonflikt/);
   before.project.rooms[0].text="MCP Test";
   assert.deepEqual((await rpc("tools/call",read)).structuredContent.project,before.project);
+  await b.fill("#room-text","Eigene Browseränderung");
   await b.click("#project-menu summary");
-  await b.click("#central-open");
   await b.click("#central-save");
-  await b.getByText(/Versionskonflikt/).first().waitFor();
-  await b.click("#central-dialog form button");
-  await load(b);
+  await b.locator("#project-recovery-note").filter({hasText:/Versionskonflikt/}).waitFor();
+  await b.click("#project-use-server");
+  await b.waitForSelector("#central-dialog",{state:"hidden"});
   assert.equal(await b.inputValue("#room-text"),"MCP Test");
   assert.equal(await (await fetch(url)).text(),html);
   console.log("OAuth, Editor, MCP, Konflikte, Snapshot OK");
   const guest=await profile();
   await guest.goto(url);
   await play(guest);
-  await b.click("#project-menu summary");
+  await b.click("#publish-menu summary");
   await b.click("#central-publish");
   await b.waitForSelector("#central-link:visible");
   assert.match(await (await fetch(url)).text(),/MCP Test/);
   console.log("Erneute Veröffentlichung OK");
+  // Die Vorlage stimmt nach der MCP-Teständerung erst nach Wiederherstellung überein.
+  const latest=(await rpc("tools/call",read)).structuredContent;
+  await rpc("tools/call",{name:"update_scene",arguments:{id,revision:latest.revision,sceneId:"start",changes:{text:story.rooms[0].text}}});
+  await recovery(b,id);
+  await autosave(b,a,id,url);
   await b.goto(base+"/account");
   const replacement=crypto.randomBytes(20).toString("hex");
   await b.fill('[name="currentPassword"]',secret);

@@ -37,6 +37,11 @@
     },
     "publicationHistory": {
       "$ref": "#/$defs/publicationHistory"
+    },
+    "publicationHistories": {
+      "type": "array",
+      "description": "Centrally stored publication histories, grouped by Bluesky account.",
+      "items": { "$ref": "#/$defs/publicationHistory" }
     }
   },
   "$defs": {

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/history.php';
 
 /** Öffnet die konfigurierte Datenbank. Parameter Konfiguration, Rückgabe PDO. */
 function database(array $config): PDO {
@@ -102,7 +103,12 @@ function convertStory(array &$story, string $dir, bool $load): void {
 
 /** Liest Projektmetadaten aus PDO. Rückgabe Liste ohne Medienbytes. */
 function projects(PDO $db): array {
-    return $db->query('SELECT id,title,revision FROM projects ORDER BY title,id')->fetchAll();
+    $entries=$db->query('SELECT id,title,revision,story FROM projects ORDER BY title,id')->fetchAll();
+    foreach ($entries as &$entry) {
+        $entry['scenes']=count(json_decode($entry['story'],true,512,JSON_THROW_ON_ERROR)['rooms']);
+        unset($entry['story']);
+    }
+    return $entries;
 }
 
 /** Lädt ein Projekt anhand seiner ID aus PDO. Rückgabe ID, Revision und Projekt mit Dateinamen. */
@@ -117,7 +123,11 @@ function readProject(PDO $db, string $id): array {
 /** Speichert eine validierte Fassung in PDO. Eingabe Projekt mit Dateinamen, optional ID und erwartete Revision. Rückgabe ID und neue Revision. */
 function putProject(PDO $db, array $story, ?string $id = null, ?int $revision = null): array {
     validateStory($story);
+    $histories = storyHistories($story);
+    if ($id !== null) $histories = mergeStoryHistories($story,readProject($db,$id)['project']);
     unset($story['publicationHistory'], $story['localBinding']);
+    if ($histories) $story['publicationHistories'] = $histories;
+    else unset($story['publicationHistories']);
     if ($id === null) {
         check($revision === null);
         $id = bin2hex(random_bytes(12));

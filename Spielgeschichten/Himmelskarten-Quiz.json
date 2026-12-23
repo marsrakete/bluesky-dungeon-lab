@@ -111,7 +111,7 @@
       "title": "Aha · Die Sternschnuppenspur",
       "x": 460,
       "y": 368,
-      "text": "Schau noch einmal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.",
+      "text": "Schau noch mal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.",
       "exits": [
         {
           "label": "Frage wiederholen",
@@ -188,7 +188,7 @@
       "title": "Himmel gelesen",
       "x": 280,
       "y": 720,
-      "text": "Du hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag.",
+      "text": "Du hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag. \n\nGlückwunsch! 🌟",
       "ending": true,
       "exits": [
         {
