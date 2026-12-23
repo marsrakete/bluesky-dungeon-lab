@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../server/projects.php';
+require __DIR__.'/../server/publish.php';
+require __DIR__.'/../server/catalog.php';
+$dir=sys_get_temp_dir().'/social-test-'.bin2hex(random_bytes(6));
+$config=['private'=>$dir.'/private','public'=>$dir.'/play','origin'=>'https://dungeon.test'];
+directoryFor($config['private']);
+$id=str_repeat('a',24);
+$slug='geschichte';
+$story='<html><title>Geschichte &amp; $5</title><body>VERÖFFENTLICHTER TEXT</body></html>';
+writeFileAtomic($config['public'].'/named/'.$slug.'/index.html',$story);
+writeFileAtomic($config['public'].'/'.$id.'/index.html',$story);
+writeFileAtomic($config['public'].'/catalog.html','<html><title>Übersicht</title><body>Liste</body></html>');
+writeFileAtomic($config['private'].'/releases.json',encode([$id=>['title'=>'Geschichte','slug'=>$slug]]));
+$result=refreshSocialMetadata($config);
+check($result['updated']===3);
+$after=file_get_contents($config['public'].'/named/'.$slug.'/index.html');
+check(str_contains($after,'content="Geschichte &amp; $5"'));
+check(str_contains($after,'content="https://dungeon.test/og-dungeon.jpg"'));
+check(str_contains($after,'content="https://dungeon.test/spielen/geschichte/"'));
+check(preg_replace('~<!-- dungeon-social -->.*?<!-- /dungeon-social -->\s*~s','',$after)===$story,'Veröffentlichter Inhalt verändert');
+check(file_get_contents($result['backup'].'/named/'.$slug.'/index.html')===$story,'Sicherung fehlt');
+check(refreshSocialMetadata($config)['updated']===0,'Metadatenupdate ist nicht wiederholbar');
+echo "OK: Öffentliche OG-URLs, Escaping, kanonische Spieladresse, unveränderter Inhalt und Sicherung".PHP_EOL;

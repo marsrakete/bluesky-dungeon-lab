@@ -19,7 +19,7 @@ async function run() {
       catch {await new Promise(resolve=>setTimeout(resolve,100));}
     }
     assert.ok(ready,errors);
-    for(const [file,type]of [["favicon.svg","image/svg+xml"],["favicon-32.png","image/png"],["favicon.ico","image/x-icon"],["apple-touch-icon.png","image/png"]]) {
+    for(const [file,type]of [["favicon.svg","image/svg+xml"],["favicon-32.png","image/png"],["favicon.ico","image/x-icon"],["apple-touch-icon.png","image/png"],["og-dungeon.jpg","image/jpeg"]]) {
       const response=await fetch(base+"/"+file+"?v=2",{redirect:"manual"});
       assert.equal(response.status,200);
       assert.equal(response.headers.get("location"),null);

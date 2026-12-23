@@ -18,8 +18,8 @@ function gameSlug(string $title): string {
     return $slug;
 }
 
-/** Registriert eine HTML-Fassung unter einem stabilen, eindeutigen Namen. Eingabe Konfiguration, Katalog, ID, Titel und HTML. Rückgabe ergänzter Katalog. */
-function registerRelease(array $config, array $catalog, string $id, string $title, string $html): array {
+/** Ermittelt den stabilen Namen einer Veröffentlichung. Eingabe Katalog, ID und Titel. Rückgabe URL-Name. */
+function releaseSlug(array $catalog, string $id, string $title): string {
     $slug = $catalog[$id]['slug'] ?? '';
     if ($slug === '') {
         $base = gameSlug($title);
@@ -31,6 +31,12 @@ function registerRelease(array $config, array $catalog, string $id, string $titl
             $number++;
         }
     }
+    return $slug;
+}
+
+/** Registriert eine HTML-Fassung unter einem stabilen, eindeutigen Namen. Eingabe Konfiguration, Katalog, ID, Titel und HTML. Rückgabe ergänzter Katalog. */
+function registerRelease(array $config, array $catalog, string $id, string $title, string $html): array {
+    $slug=releaseSlug($catalog,$id,$title);
     writeFileAtomic($config['public'].'/named/'.$slug.'/index.html',$html);
     $catalog[$id] = ['title'=>$title,'slug'=>$slug];
     return $catalog;

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/social.php';
 
 /** Übernimmt ein sichtbares Medium aus dem privaten Ordner ins Spiel. Parameter Konfiguration, Dateiname. Rückgabe relative URL. */
 function releaseAsset(array $config, string $name): string {
@@ -28,6 +29,8 @@ function publish(PDO $db, array $config, string $id, int $revision): array {
         $snapshot = readProject($db, $id);
         check($snapshot['revision'] === $revision, 'Versionskonflikt. Projekt neu laden.');
         $story = $snapshot['project'];
+        $catalog = readCatalog($config);
+        $socialUrl=$config['origin'].'/spielen/'.releaseSlug($catalog,$id,$story['title']).'/';
         $ids = [];
         $names = [];
         foreach ($story['rooms'] as $i=>$room) {
@@ -43,7 +46,6 @@ function publish(PDO $db, array $config, string $id, int $revision): array {
             ob_end_clean();
         }
         writeFileAtomic($config['public']."/$id/index.html", $html);
-        $catalog = readCatalog($config);
         $catalog = registerRelease($config,$catalog,$id,$story['title'],$html);
         saveCatalog($config,$catalog);
         return ['url'=>$config['origin']."/spielen/".$catalog[$id]['slug']."/"];

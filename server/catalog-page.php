@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geschichten spielen · Dungeon Lab</title>
+<?=socialMetadata($config,'Geschichten spielen · Dungeon Lab',$config['origin'].'/spielen/')?>
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <style>

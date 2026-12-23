@@ -10,8 +10,8 @@ The entry point is `index.html`. To publish it, choose **Settings → Pages → 
 
 ## Current scope
 
-This repository contains the static frontend only. ChatGPT Sites hosting configuration and its Worker are not included. The image generation API and centralized storage are intentionally left for a separate implementation.
+This repository contains the static editor, the PHP backend for Tiger, the database schema, deployment configuration and a private ChatGPT plugin package. ChatGPT Sites hosting configuration and its Worker are not included.
 
-The app currently stores project data and publication history in the browser. Keep using **Dungeon-Projekt sichern** for backups until cross-device storage is implemented.
+On Tiger, projects and publication histories are stored centrally. Changes are saved automatically, with a browser recovery copy when available. The static version stores its projects in the browser. Both versions support JSON backups.
 
-No API keys or personal dungeon projects are included in this repository.
+The [deploy directory](deploy/README.md) contains the current installation and server configuration. Historical update scripts are available in Git history.

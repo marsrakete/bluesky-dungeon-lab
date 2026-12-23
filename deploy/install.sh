@@ -12,15 +12,17 @@ test ! -L /var/lib/dungeon
 test ! -e /etc/apache2/sites-available/dungeon.conf
 test ! -e /etc/php/8.4/fpm/pool.d/dungeon.conf
 mariadb --defaults-file=/etc/mysql/debian.cnf --protocol=socket -e 'SELECT VERSION()'
+id markus >/dev/null
 id dungeon >/dev/null 2>&1 && exit 1
 useradd --system --user-group --home-dir /var/www/htdocs_dungeon --shell /usr/sbin/nologin dungeon
 install -d -m 0755 -g root /var/www/htdocs_dungeon /var/www/htdocs_dungeon/www
-install -d -m 750 -g dungeon /etc/dungeon /var/www/htdocs_dungeon/app /var/www/htdocs_dungeon/app/server
+install -d -m 750 -g dungeon /etc/dungeon
+install -d -m 2750 -o markus -g dungeon /var/www/htdocs_dungeon/app /var/www/htdocs_dungeon/app/server
 install -d -m 0711 -o root -g root /var/lib/dungeon
 install -d -m 700 -o dungeon -g dungeon /var/lib/dungeon/private
 install -d -m 2750 -o dungeon -g www-data /var/lib/dungeon/play
-install -m 640 -g dungeon server/*.php server/consent.html /var/www/htdocs_dungeon/app/server/
-install -m 640 -g dungeon index.html history-recovery.js project-session.js favicon* apple-touch-icon.png bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
+install -m 640 -o markus -g dungeon server/*.php server/consent.html /var/www/htdocs_dungeon/app/server/
+install -m 640 -o markus -g dungeon index.html history-recovery.js project-session.js favicon* apple-touch-icon.png og-dungeon.jpg bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
 printf '%s\n' "<?php require '/var/www/htdocs_dungeon/app/server/index.php';" > /var/www/htdocs_dungeon/www/index.php
 chmod 644 /var/www/htdocs_dungeon/www/index.php
 dbpass=$(openssl rand -hex 32)
