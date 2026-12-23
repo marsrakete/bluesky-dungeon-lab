@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geschichten spielen · Dungeon Lab</title>
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111322;color:#faf8ef;font:1.1rem/1.6 system-ui}
 main{width:min(92%,65rem);margin:7vh auto}small{color:#b4b9da;letter-spacing:.08em}h1{font-size:clamp(2rem,6vw,3.8rem);line-height:1.1;max-width:14ch}p{color:#c6cae4}

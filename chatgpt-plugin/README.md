@@ -1,5 +1,9 @@
 # Privates ChatGPT-Plugin für Dungeon Lab
 
+Version 0.1.1 ergänzt eine unverändert aus dem SVG-Favicon gerasterte PNG-Datei mit 512 × 512 Pixeln. Logo und Composer-Icon verweisen darauf. Der gespeicherte Release wurde anschließend auf beide Verweise, PNG-Dateigröße und unveränderte MCP-Konfiguration geprüft. Die sichtbare Darstellung in der Plugin-Oberfläche ist noch zu bestätigen. Die ursprüngliche Ursache für das Standardsymbol ist nicht abschließend festgestellt.
+
+Der aktuelle Release ist splugrel_6b2b59ea3d04819186e594f6c190a3ac. Das Teilarchiv bluesky-dungeon-lab-icon-0.1.1.zip enthält nur die beiden Manifeste und das PNG für die Aktualisierung des vorhandenen Plugins.
+
 Das private Plugin wurde im persönlichen Konto angelegt.
 
 [Bluesky Dungeon Lab öffnen](https://chatgpt.com/plugins/plugins_6b2b562a69c8819192ab4caaacd1a160)

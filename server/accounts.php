@@ -76,7 +76,7 @@ function accountPage(string $path, array $config, PDO $db): never {
     if ($path === '/users') {
         $users = $db->query('SELECT id,username,display_name,email,role_code,active,temporary FROM lab_users ORDER BY username')->fetchAll();
     }
-    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     header('Content-Type: text/html; charset=utf-8');
     require __DIR__.'/account-page.php';
     exit;

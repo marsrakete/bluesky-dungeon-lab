@@ -33,6 +33,17 @@ try {
     $config = require $file;
     $path = parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
     $root = dirname(__DIR__);
+    $icons=['/favicon.svg'=>'image/svg+xml','/favicon-32.png'=>'image/png','/favicon.ico'=>'image/x-icon','/apple-touch-icon.png'=>'image/png'];
+    if (isset($icons[$path])) {
+        if (!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) respond([],405);
+        $icon=$root.$path;
+        if (!is_file($icon)) respond([],404);
+        header('Content-Type: '.$icons[$path]);
+        header('Cache-Control: public, max-age=86400');
+        header('Content-Length: '.filesize($icon));
+        if ($_SERVER['REQUEST_METHOD']==='GET') readfile($icon);
+        exit;
+    }
     if (PHP_SAPI === 'cli-server' && str_starts_with($path,'/spielen/')) {
         $publicFile = '';
         if ($path === '/spielen/') $publicFile = $config['public'].'/catalog.html';
@@ -68,7 +79,7 @@ try {
         echo str_replace('<!--lab-host-->',$meta,file_get_contents($root.'/index.html'));
         exit;
     }
-    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/favicon.svg'=>'image/svg+xml','/apple-touch-icon.png'=>'image/png','/favicon-32.png'=>'image/png','/bluesky-dungeon-lab.schema.json'=>'application/json'];
+    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/bluesky-dungeon-lab.schema.json'=>'application/json'];
     if (isset($types[$path])) {
         header('Content-Type: '.$types[$path]);
         readfile($root.$path);

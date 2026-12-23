@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=escapeHtml($story['title'])?></title>
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111322;color:#faf8ef;font:1.12rem/1.55 system-ui}
 main,header{width:min(94%,64rem);margin:5vh auto}article:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:2rem;align-items:center;outline:none}

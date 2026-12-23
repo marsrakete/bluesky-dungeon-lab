@@ -49,7 +49,7 @@ function oauth(string $path, array $config, PDO $db): never {
             && ($a['redirect_uri'] ?? '') === $config['redirect'] && ($a['resource'] ?? $resource) === $resource
             && ($a['scope'] ?? 'dungeon') === 'dungeon' && ($a['code_challenge_method'] ?? '') === 'S256'
             && preg_match('/^[a-zA-Z0-9_-]{43}$/D',$a['code_challenge'] ?? '') && is_string($a['state'] ?? null));
-        header("Content-Security-Policy: frame-ancestors 'none'; default-src 'none'");
+        header("Content-Security-Policy: frame-ancestors 'none'; default-src 'none'; img-src 'self'; form-action 'self'; base-uri 'none'");
         if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             header('Content-Type: text/html; charset=utf-8');
             require __DIR__.'/consent.html';

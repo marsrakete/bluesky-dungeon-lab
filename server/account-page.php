@@ -6,6 +6,9 @@ $roles = ['reader'=>'Lesen','editor'=>'Bearbeiten','admin'=>'Administration'];
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=$headings[$path]?> · Bluesky Dungeon Lab</title>
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f5f4ff;background:#101222;font:1rem/1.5 system-ui}
 main{width:min(94%,32rem);margin:7vh auto 3rem}main.wide{width:min(94%,66rem);margin-top:3rem}

@@ -1,5 +1,29 @@
 # Dungeon Lab auf Tiger
 
+## Aktuelle Deployment-Rechte
+
+markus ist Eigentümer von /var/www/htdocs_dungeon/app und dessen Anwendungsdateien. Die Verzeichnisse tragen das setgid-Bit, sodass neue Dateien die Gruppe dungeon erben. Eine temporäre Schreibprobe mit sofortiger Entfernung und die Gruppenvererbung wurden per SSH geprüft. markus wurde nicht der Gruppe dungeon hinzugefügt. /etc/dungeon/config.php bleibt direkt für markus unlesbar.
+
+Anwendungsdateien können künftig als markus aktualisiert werden. Die früheren Root-Installationsskripte dokumentieren die bisherigen Einrichtungsschritte. Es gibt keinen zusätzlichen privilegierten Deployment-Dienst und keine sudo-Freigabe. Systemkonfiguration, Dienstverwaltung und administrative Datenbankmigrationen bleiben Root-Aufgaben. Schreibzugriff auf PHP-Code ermöglicht über den Dungeon-Prozess auch den Zugriff auf Konfiguration und Anwendungsdaten.
+
+Die Favicon-Korrektur ist bereits live. SVG, PNG, ICO und Touch-Icon wurden ohne Anmeldung mit HTTP 200 und den passenden Inhaltstypen geprüft.
+
+## Favicon auf Website und Login-Seite
+
+Die Favicon-Dateien werden vor der Anmeldung als öffentliche, fest zugeordnete Ressourcen ausgeliefert. Zusätzlich gibt es /favicon.ico für automatische Browserabrufe. Login, Kontoseiten und OAuth-Freigabe enthalten Icon-Verweise. Die Sicherheitsrichtlinie dieser Seiten erlaubt Bilder vom eigenen Host. Icon-URLs tragen eine Versionskennung, damit frühere fehlgeschlagene Abrufe nicht weiterverwendet werden.
+
+```bash
+cd "$(mktemp -d /root/dungeon-favicon.XXXXXXXX)" &&
+install -m 600 /home/markus/dungeon-lab-0713/dungeon-favicon-v15.tar.gz lab.tar.gz &&
+echo 'f4c80adc3f66c6e24c8860f960562e3709aa6e8ffdeb39bcf3df0961a19fd30a  lab.tar.gz' | sha256sum -c - &&
+tar xzf lab.tar.gz &&
+bash deploy/update-favicon.sh
+```
+
+Das Skript sichert die Anwendung, aktualisiert die betroffenen Dateien und lädt PHP-FPM neu. Es prüft alle vier öffentlichen Icon-Adressen auf HTTP 200. Apache und Datenbank benötigen keine Anpassung. Bestehende öffentliche HTML-Fassungen werden nicht neu erzeugt und können das öffentliche /favicon.ico nutzen. Neu veröffentlichte Fassungen enthalten außerdem explizite Icon-Verweise.
+
+Der lokale Test tests/favicon.cjs prüft die Bilddaten, HTTP-Typen, GET und HEAD, die Login-Verweise samt Sicherheitsrichtlinie und den weiterhin geschützten Zugriff auf Editor, API und MCP.
+
 ## Automatische Projektspeicherung aktivieren
 
 Dieses Update vereinheitlicht die Arbeit auf Tiger. Es ändert Anwendungscode und benötigt keine Apache- oder Datenbankmigration. Die bisherige Anwendung wird vorher unter /root gesichert. Bei einer fehlgeschlagenen HTTP-Prüfung versucht das Skript die alte Anwendung wiederherzustellen.
