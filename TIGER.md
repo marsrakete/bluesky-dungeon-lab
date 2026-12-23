@@ -134,6 +134,8 @@ Der exakte Redirect aus der Verbindungsverwaltung muss zum Eintrag redirect in /
 
 Der Server unterstützt Authorization Code mit PKCE S256, Access-Tokens für eine Stunde und rotierende Refresh-Tokens für 30 Tage. Discovery erfolgt unter /.well-known/oauth-authorization-server und /.well-known/oauth-protected-resource/mcp. Bei der Freigabe mit dem Editorzugang anmelden und bestätigen.
 
+Die Freigabeseite erlaubt in ihrer Content Security Policy unter `form-action` neben `'self'` die konfigurierte Callback-URL. Chromium prüft diese Richtlinie auch beim Redirect nach dem Formular-POST. Mit ausschließlich `'self'` bleibt der Browser trotz erfolgreichem HTTP 303 auf der Freigabeseite. Die Prüfung von `redirect_uri` bleibt ein exakter Vergleich ohne Wildcards. Die Antwort enthält `code`, den unveränderten `state` und `iss` entsprechend dem Discovery-Issuer.
+
 | Werkzeug | Eingabe | Ergebnis |
 | --- | --- | --- |
 | list_projects | {} | ID, Titel, Revision und Szenenzahl |
@@ -151,3 +153,5 @@ Für die Browser-Abnahme werden Node.js, Playwright, Microsoft Edge und PHP mit 
 Die Tests verwenden isolierte Profile und lokale Testserver. Externe Browseranfragen werden gesperrt oder mit Testantworten beantwortet. Es werden keine echten Bluesky-Posts angelegt. MariaDB, Apache und die tatsächliche ChatGPT-Verbindung benötigen eine eigene Live-Abnahme.
 
 Weitere gezielte Prüfungen sind node tests/project-session.cjs, node tests/history-recovery.cjs und node tests/favicon.cjs. Unter Debian prüft python3 tests/apache-play.py die Apache-Zuordnung mit temporären Testdaten. Die PHP-Tests unter tests prüfen Importe, Historienübernahme, Textkorrekturen und die Veröffentlichung mit SQLite.
+
+`node tests/oauth.cjs` prüft den vollständigen lokalen OAuth-Ablauf mit einer isolierten Datenbank und einem frischen Edge-Profil. Der ChatGPT-Callback wird lokal abgefangen; der Test sendet keine Codes an ChatGPT. Geprüft werden der echte Klick auf „Zugriff erlauben“, die Browsernavigation zum Callback, `state` mit Sonderzeichen, `iss`, exakte Redirect-Zulassung, CSRF, PKCE, Code-Wiederverwendung und ein authentifizierter MCP-Aufruf. Eine erfolgreiche lokale Prüfung ersetzt nicht die Verbindung aus der tatsächlichen ChatGPT-Sitzung.
