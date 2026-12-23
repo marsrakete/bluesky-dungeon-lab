@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 /** Rendert öffentliche Vorschau-Metadaten. Eingabe Konfiguration, Titel und kanonische URL. Rückgabe HTML. */
 function socialMetadata(array $config, string $title, string $url): string {
-    $image=$config['origin'].'/og-dungeon.jpg';
+    $version=substr(hash_file('sha256',dirname(__DIR__).'/og-dungeon.jpg'),0,12);
+    $image=$config['origin'].'/og-dungeon.jpg?v='.$version;
+    $description='Interaktive Spielgeschichten entdecken und den eigenen Weg wählen.';
+    if ($url!==$config['origin'].'/spielen/') $description='„'.$title.'“ – eine interaktive Spielgeschichte. Wähle deinen Weg.';
     ob_start();
     try {
         require __DIR__.'/social-meta.php';

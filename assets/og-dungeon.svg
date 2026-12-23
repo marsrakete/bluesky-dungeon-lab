@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Bluesky Dungeon Lab – Deine Entscheidung. Deine Geschichte.</title>
+  <desc id="desc">Bluesky Dungeon Lab: Deine Entscheidung. Deine Geschichte. Interaktive Spielgeschichten, mit Dungeon-Logo und verbundenen Räumen auf nachtblauem Hintergrund.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1"><stop stop-color="#10121f"/><stop offset="1" stop-color="#20253e"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffcd78" stop-opacity=".12"/><stop offset="1" stop-color="#ffcd78" stop-opacity="0"/></radialGradient>
+    <linearGradient id="links" x2="0" y2="1"><stop stop-color="#ffcd78"/><stop offset="1" stop-color="#c28b56"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#background)"/>
+  <ellipse cx="986" cy="314" rx="320" ry="298" fill="url(#glow)"/>
+  <path d="M760 80h354v470H760" fill="none" stroke="#b4b9da" stroke-opacity=".05" stroke-width="1"/>
+  <svg x="60" y="58" width="68" height="68" viewBox="0 0 64 64" shape-rendering="crispEdges">
+    <rect width="64" height="64" rx="12" fill="#191b30"/>
+    <path fill="#3a3b58" d="M10 54V29h5V20h5v-6h24v6h5v9h5v25H10z"/>
+    <path fill="#77708f" d="M15 54V29h5V20h5v-6h14v6h5v9h5v25H15z"/>
+    <path fill="#302f4b" d="M20 54V30h4v-7h4v-5h8v5h4v7h4v24H20z"/>
+    <path fill="#e2a35f" d="M26 54V35h12v19H26z"/>
+    <path fill="#593d58" d="M29 40h6v14h-6z"/>
+    <path fill="#ffc875" d="M14 34h4v8h-4zM46 34h4v8h-4zM31 27h3v3h-3z"/>
+    <path fill="#a49ab9" d="M10 54h44v4H10zM15 49h5v3h-5zM44 49h5v3h-5z"/>
+    <path fill="#292a43" d="M10 58h44v3H10z"/>
+  </svg>
+  <g font-family="Segoe UI, DejaVu Sans, sans-serif">
+    <text x="148" y="103" fill="#ffcd78" font-size="23" font-weight="700" letter-spacing="2.5">BLUESKY DUNGEON LAB</text>
+    <g fill="#faf8ef" font-size="65" font-weight="700" letter-spacing="-1.6">
+      <text x="62" y="267">Deine Entscheidung.</text>
+      <text x="62" y="349">Deine Geschichte.</text>
+    </g>
+    <text x="65" y="415" fill="#c6cae4" font-size="28">Interaktive Spielgeschichten</text>
+    <path d="M65 504h55" stroke="#ffcd78" stroke-width="4" stroke-linecap="round"/>
+    <text x="65" y="555" fill="#b4b9da" font-size="23">dungeon.marsrakete.de/spielen/</text>
+  </g>
+  <g fill="none" stroke="url(#links)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M978 280v62H842v45M978 342h136v45"/>
+    <path d="m834 378 8 9 8-9M1106 378l8 9 8-9"/>
+  </g>
+  <g stroke="#ffcd78" stroke-width="3" fill="#25283c">
+    <rect x="920" y="190" width="116" height="90" rx="12"/>
+    <rect x="798" y="397" width="88" height="76" rx="10"/>
+    <rect x="1070" y="397" width="88" height="76" rx="10"/>
+  </g>
+  <g fill="#ffcd78">
+    <rect x="963" y="239" width="30" height="40" rx="3"/>
+    <rect x="831" y="444" width="22" height="28" rx="2"/>
+    <rect x="1103" y="444" width="22" height="28" rx="2"/>
+  </g>
+  <g stroke="#b4b9da" stroke-width="2" opacity=".23" fill="none">
+    <path d="M842 473v38h-52M1114 473v38h52"/>
+    <rect x="770" y="500" width="20" height="22" rx="3"/>
+    <rect x="1166" y="500" width="20" height="22" rx="3"/>
+  </g>
+</svg>

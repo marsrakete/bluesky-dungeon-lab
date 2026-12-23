@@ -116,7 +116,7 @@ function readProject(PDO $db, string $id): array {
     $q = $db->prepare('SELECT revision,story FROM projects WHERE id=?');
     $q->execute([$id]);
     $row = $q->fetch();
-    check((bool)$row, 'Projekt fehlt');
+    check((bool)$row, 'Versionskonflikt. Projekt fehlt oder wurde gelöscht.');
     return ['id'=>$id, 'revision'=>(int)$row['revision'], 'project'=>json_decode($row['story'], true, 512, JSON_THROW_ON_ERROR)];
 }
 

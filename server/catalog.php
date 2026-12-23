@@ -45,7 +45,7 @@ function registerRelease(array $config, array $catalog, string $id, string $titl
 /** Speichert Katalog und öffentliche Übersicht. Eingabe Konfiguration und Katalog, keine Rückgabe. */
 function saveCatalog(array $config, array $catalog): void {
     writeFileAtomic($config['private'].'/releases.json',encode($catalog));
-    $entries = array_values($catalog);
+    $entries = array_values(array_filter($catalog,'activeRelease'));
     usort($entries,'compareReleaseTitles');
     ob_start();
     try {
@@ -55,6 +55,11 @@ function saveCatalog(array $config, array $catalog): void {
         ob_end_clean();
     }
     writeFileAtomic($config['public'].'/catalog.html',$html);
+}
+
+/** Erkennt öffentlich freigegebene Katalogeinträge. Eingabe Eintrag; Rückgabe bool. */
+function activeRelease(array $entry): bool {
+    return empty($entry['withdrawn']);
 }
 
 /** Vergleicht zwei Katalogeinträge nach Titel. Rückgabe Vergleichszahl. */

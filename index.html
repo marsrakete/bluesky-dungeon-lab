@@ -10,17 +10,17 @@
 <meta property="og:title" content="Bluesky Dungeon Lab">
 <meta property="og:description" content="Verzweigte Spielgeschichten für Bluesky entwerfen, erkunden und veröffentlichen.">
 <meta property="og:url" content="https://marsrakete.github.io/bluesky-dungeon-lab/">
-<meta property="og:image" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg">
-<meta property="og:image:secure_url" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg">
+<meta property="og:image" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg?v=3a463ea1bdfc">
+<meta property="og:image:secure_url" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg?v=3a463ea1bdfc">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Pixel-Art-Dungeon auf einem Dach im Abendlicht, mit offener Tür und Blick auf eine Fantasy-Stadt.">
+<meta property="og:image:alt" content="Bluesky Dungeon Lab: Deine Entscheidung. Deine Geschichte. Interaktive Spielgeschichten, mit Dungeon-Logo und verbundenen Räumen auf nachtblauem Hintergrund.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Bluesky Dungeon Lab">
 <meta name="twitter:description" content="Verzweigte Spielgeschichten für Bluesky entwerfen, erkunden und veröffentlichen.">
-<meta name="twitter:image" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg">
-<meta name="twitter:image:alt" content="Pixel-Art-Dungeon auf einem Dach im Abendlicht, mit offener Tür und Blick auf eine Fantasy-Stadt."><style>
+<meta name="twitter:image" content="https://marsrakete.github.io/bluesky-dungeon-lab/og-dungeon.jpg?v=3a463ea1bdfc">
+<meta name="twitter:image:alt" content="Bluesky Dungeon Lab: Deine Entscheidung. Deine Geschichte. Interaktive Spielgeschichten, mit Dungeon-Logo und verbundenen Räumen auf nachtblauem Hintergrund."><style>
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
@@ -226,6 +226,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   <button type="button" id="central-open" aria-haspopup="dialog">Projekt öffnen</button>
   <button type="button" id="central-new">Neues Projekt</button>
   <button type="button" id="central-save">Speichern</button>
+  <button type="button" id="central-delete" class="danger" aria-haspopup="dialog">Projekt löschen</button>
   <button type="button" id="central-recovery" hidden aria-haspopup="dialog">Nicht gespeicherte Änderungen prüfen</button>
   <button type="button" id="project-recovery-download" hidden>Wiederherstellungskopie herunterladen</button>
 </template>
@@ -233,6 +234,18 @@ body:has(#large-map[open]) { overflow: hidden; }
   <button id="recover-history" type="button" aria-haspopup="dialog">Bluesky-Historie wiederherstellen</button>
   <a class="export-download" href="/spielen/" target="_blank" rel="noopener">Veröffentlichte Geschichten</a>
   <button type="button" id="central-publish" aria-haspopup="dialog">Spiel veröffentlichen</button>
+  <button type="button" id="manage-releases" aria-haspopup="dialog">Spielversionen verwalten</button>
+</template>
+<template id="release-management-template">
+  <dialog id="release-dialog" class="post-dialog" aria-labelledby="release-heading">
+    <h2 id="release-heading">Öffentliche Spielversionen</h2>
+    <p>Hier kannst du eine HTML-Spielversion zurückziehen, auch wenn ihr Entwurf bereits gelöscht ist. Der Übersichtseintrag und die öffentliche Spielseite werden entfernt. Entwürfe, Medien und Bluesky-Posts bleiben erhalten.</p>
+    <label>Veröffentlichte Geschichte<select id="release-list"></select></label>
+    <p><a id="release-url" target="_blank" rel="noopener" hidden></a></p>
+    <label><input id="release-ack" type="checkbox" style="width:auto"> Diese öffentliche Spielversion zurückziehen</label>
+    <p id="release-status" role="status"></p>
+    <div class="actions"><button id="release-withdraw" class="danger" type="button" disabled>Veröffentlichung zurückziehen</button><button id="release-refresh" type="button">Liste neu laden</button><form method="dialog"><button>Schließen</button></form></div>
+  </dialog>
 </template>
 <template id="action-menu-template">
   <details class="project-menu"><summary></summary><div class="project-menu-items"></div></details>
@@ -241,6 +254,23 @@ body:has(#large-map[open]) { overflow: hidden; }
   <button id="publication-management" type="button" aria-haspopup="dialog">Bluesky-Veröffentlichungen verwalten</button>
 </template>
 <template id="central-option"><option></option></template>
+<template id="standalone-room-template"><article hidden tabindex="-1"><aside class="player-media"></aside><section class="scene-content"><small></small><h1></h1><p></p><nav class="scene-choices" aria-label="Entscheidungen"></nav></section></article></template>
+<template id="standalone-image-template"><figure class="player-slide"><button type="button" class="player-zoom" aria-label="Bild vergrößern"><img decoding="async"></button><figcaption></figcaption><details class="image-description" open><summary>Bildbeschreibung</summary><p></p></details></figure></template>
+<template id="standalone-video-template"><div><video controls muted playsinline preload="metadata"></video><details class="image-description" open><summary>Videobeschreibung</summary><p></p></details></div></template>
+<template id="standalone-choice-template"><a></a></template>
+<template id="standalone-title-template"><title></title></template>
+<template id="standalone-header-template"><header class="player-intro"><h1></h1><button id="player-start">▶ Geschichte starten</button></header></template>
+<template id="standalone-main-template"><main data-player></main></template>
+<template id="project-delete-template">
+  <dialog id="project-delete-dialog" class="post-dialog" aria-labelledby="project-delete-heading">
+    <h2 id="project-delete-heading">Projektentwurf löschen?</h2>
+    <p id="project-delete-summary"></p>
+    <p>Der bisherige Stand wird gesichert. Veröffentlichte Spielversionen, ihre Medien und Bluesky-Posts bleiben erhalten.</p>
+    <label><input id="project-delete-ack" type="checkbox" style="width:auto"> Diesen zentralen Entwurf löschen</label>
+    <p id="project-delete-status" role="status"></p>
+    <div class="actions"><button id="project-delete-confirm" class="danger" type="button" disabled>Entwurf löschen</button><form method="dialog"><button>Abbrechen</button></form></div>
+  </dialog>
+</template>
 <template id="project-save-state-template"><p id="project-save-state" role="status" style="margin:0;font-size:.9rem;overflow-wrap:anywhere"></p></template>
 <template id="history-recovery-row">
   <section class="post-card">
@@ -400,6 +430,10 @@ body:has(#large-map[open]) { overflow: hidden; }
 <div class="panel-head"><h2 id="import-heading">Dungeon-Projekt laden</h2><form method="dialog"><button autofocus>Abbrechen</button></form></div>
 <div class="post-intro">
 <p id="import-summary"></p>
+<div id="central-import-options" hidden>
+  <label>Importziel<select id="project-import-mode"><option value="import">Als Projekt importieren (vorhandene Projekte erkennen)</option><option value="replace">Aktuelles Projekt ersetzen</option></select></label>
+  <p id="project-import-target"></p>
+</div>
 <div class="actions"><button id="confirm-import" class="primary" type="button">Dungeon und Historie übernehmen</button></div>
 <p id="import-status" role="status"></p>
 </div>
@@ -456,7 +490,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </section>
 </form>
 </dialog>
-</main><script src="./history-recovery.js"></script><script src="./project-session.js"></script><script>
+</main><script src="./history-recovery.js"></script><script src="./project-session.js"></script><script src="./player-runtime.js"></script><script>
 (async () => {
 "use strict";
 
@@ -621,55 +655,72 @@ $("mp4-file").onchange=async e=>{
 $("mp4-alt").oninput=e=>{const room=getRoom(selected);if(room.video){room.video.alt=e.target.value;save()}};
 $("mp4-remove").onclick=()=>{const room=getRoom(selected);delete room.video;renderRoomImageEditor(room);save()};
 document.addEventListener("close",e=>e.target.querySelectorAll?.("video").forEach(v=>v.pause()),true);
-function standaloneHtml(story){
- const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
- const ids=new Map(story.rooms.map((r,i)=>[r.id,"r"+i]));
- const sections=story.rooms.map(room=>{
-   const media=room.imageMode==="video"?[room.video]:room.imageMode==="gallery"?room.galleryImages??[]:room.image?[room.image]:[];
-   const visual=media.map(v=>{
-     if(!v?.data)throw new Error("Medium fehlt in "+roomName(room));
-     if(room.imageMode==="video")return '<video controls muted playsinline preload="metadata" aria-label="'+esc(v.alt)+'" src="'+esc(v.data)+'"></video>';
-     const label=[v.title,v.artist].filter(Boolean).join(" — ");
-     const description=room.imageMode==="gallery" && v.alt?.trim()
-       ? '<details class="image-description"><summary>Bildbeschreibung</summary><p>'+esc(v.alt.trim())+'</p></details>'
-       : '';
-     const caption=label?'<figcaption>'+esc(label)+'</figcaption>':'';
-     return '<figure><img alt="'+esc(v.alt)+'" src="'+esc(v.data)+'">'+caption+description+'</figure>';
-   }).join("");
-   const links=room.exits.map(e=>'<a href="#'+ids.get(e.to)+'">'+esc(e.label.trim()||roomName(story.rooms.find(r=>r.id===e.to)))+'</a>').join("");
-   return '<article hidden tabindex="-1" id="'+ids.get(room.id)+'" class="'+(room.ending?'end':'')+'">'+
-     (visual?'<aside>'+visual+'</aside>':'')+'<section><small>'+esc(story.title)+'</small><h1>'+esc(roomName(room))+'</h1><p>'+esc(room.text)+'</p>'+links+
-     (room.ending||!links?'<a href="#'+ids.get(story.start)+'">Neu beginnen</a>':'')+'</section></article>';
- }).join("");
- const runtime=function(){
-   const first=document.querySelector("main").dataset.start;
-   const start=document.querySelector("button");
-   let current=null;
-   function show(){
-     if(!start.hidden)return;
-     const room=document.getElementById(location.hash.slice(1))||document.getElementById(first);
-     if(current===room)return;
-     current?.querySelector("video")?.pause();
-     if(current)current.hidden=true;
-     current=room;room.hidden=false;room.focus();window.scrollTo(0,0);
-     const v=room.querySelector("video");
-     if(!v)return;
-     v.defaultMuted=v.muted=v.playsInline=true;
-     v.currentTime=0;
-     const run=()=>{if(current===room)v.play().catch(()=>{v.controls=true})};
-     if(!document.hidden)run();else document.addEventListener("visibilitychange",run,{once:true});
-   }
-   start.onclick=()=>{start.hidden=true;start.parentElement.hidden=true;show()};
-   addEventListener("hashchange",show);
-   document.addEventListener("click",e=>{
-    const a=e.target.closest("a");
-    if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
-    e.preventDefault();location.hash=a.hash;show();
-   });
- };
- return '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(story.title)+'</title><style>'+
- '[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;color:#ffeeda;background:#16151a;font:19px/1.5 Georgia,serif}header,article{display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:5vw;gap:4vw;outline:none}header{flex-direction:column;text-align:center}section,aside{width:min(42vw,480px)}img,video{width:100%;max-height:68vh;object-fit:contain}figure{margin:0 0 1em}.image-description{margin:.4em 0;font:15px/1.5 system-ui}.image-description summary{cursor:pointer}.image-description p{margin:.35em 0 .75em;overflow-wrap:anywhere}small,figcaption{font:15px system-ui}p{white-space:pre-wrap}a,button{display:block;color:inherit;padding:15px;border:0;border-top:1px solid #9997;text-decoration:none;font:600 16px system-ui}button{background:#ffcb60;color:#211a16;border-radius:10px;cursor:pointer}a:hover{background:#cc963933}.end{background:#f8ecd5;color:#322315}h1{line-height:1.15;overflow-wrap:anywhere}@media(max-width:720px){article{flex-direction:column}aside,section{width:100%}img,video{max-height:43vh}}'+
- '</style><body><header><h1>'+esc(story.title)+'</h1><button>▶ Geschichte starten</button></header><main data-start="'+ids.get(story.start)+'">'+sections+'</main><script>('+runtime.toString()+')()<\/script></body></html>';
+/** Erstellt eine vollständig eingebettete HTML-Spielversion aus einem Projekt. Eingabe Projekt; Rückgabe HTML-String. */
+function standaloneHtml(story) {
+  if (typeof globalThis.DungeonPlayerRuntime!=="function") throw new Error("Die Spielansicht konnte nicht geladen werden. Bitte die Seite neu laden.");
+  const ids=new Map(story.rooms.map((room,index)=>[room.id,"r"+index]));
+  const main=$("standalone-main-template").content.firstElementChild.cloneNode(true);
+  main.dataset.start=ids.get(story.start);
+  for (const room of story.rooms) main.append(standaloneRoom(room,story,ids));
+  const header=$("standalone-header-template").content.firstElementChild.cloneNode(true);
+  header.querySelector("h1").textContent=story.title;
+  const title=$("standalone-title-template").content.firstElementChild.cloneNode(true);
+  title.textContent=story.title;
+  return '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+title.outerHTML+'<body>'+header.outerHTML+main.outerHTML+'<script>('+globalThis.DungeonPlayerRuntime.toString()+')()<\/script></body></html>';
+}
+/** Rendert eine Szene aus den HTML-Vorlagen. Eingabe Szene, Projekt und ID-Zuordnung; Rückgabe Article-Element. */
+function standaloneRoom(room,story,ids) {
+  const article=$("standalone-room-template").content.firstElementChild.cloneNode(true);
+  article.id=ids.get(room.id);
+  const section=article.querySelector(".scene-content");
+  section.querySelector("small").textContent=story.title;
+  section.querySelector("h1").textContent=roomName(room);
+  section.querySelector("p").textContent=room.text;
+  let media=[];
+  if (room.imageMode==="video") media=[room.video];
+  else if (room.imageMode==="gallery") media=room.galleryImages ?? [];
+  else if (room.image) media=[room.image];
+  const aside=article.querySelector("aside");
+  for (const asset of media) aside.append(standaloneMedium(asset,room.imageMode));
+  if (!media.length) aside.remove();
+  const choices=section.querySelector("nav");
+  for (const exit of room.exits) {
+    let label=exit.label.trim();
+    if (!label) label=roomName(story.rooms.find(candidate=>candidate.id===exit.to));
+    choices.append(standaloneChoice(label,ids.get(exit.to)));
+  }
+  if (room.ending || !room.exits.length) choices.append(standaloneChoice("Neu beginnen",ids.get(story.start)));
+  return article;
+}
+/** Rendert ein Bild oder Video mit sichtbarer Beschreibung. Eingabe Medium und Bildmodus; Rückgabe DOM-Element. */
+function standaloneMedium(asset,mode) {
+  if (!asset?.data) throw new Error("Ein Medium fehlt im Projekt.");
+  let description=asset.alt.trim();
+  if (!description) description="Für dieses Medium ist keine Beschreibung hinterlegt.";
+  if (mode==="video") {
+    const container=$("standalone-video-template").content.firstElementChild.cloneNode(true);
+    const video=container.querySelector("video");
+    video.src=asset.data;
+    video.setAttribute("aria-label",asset.alt);
+    container.querySelector("p").textContent=description;
+    return container;
+  }
+  const figure=$("standalone-image-template").content.firstElementChild.cloneNode(true);
+  const image=figure.querySelector("img");
+  image.src=asset.data;
+  image.alt=asset.alt;
+  const caption=[asset.title,asset.artist].filter(Boolean).join(" — ");
+  if (caption) figure.querySelector("figcaption").textContent=caption;
+  else figure.querySelector("figcaption").remove();
+  figure.querySelector("p").textContent=description;
+  return figure;
+}
+/** Erstellt einen Szenenausgang aus der Linkvorlage. Eingabe Beschriftung und HTML-Ziel-ID; Rückgabe Linkelement. */
+function standaloneChoice(label,target) {
+  const link=$("standalone-choice-template").content.firstElementChild.cloneNode(true);
+  link.href="#"+target;
+  link.textContent=label;
+  return link;
 }
 $("html-export").onclick=()=>{
  try{
@@ -822,6 +873,9 @@ async function load() {
 let central = null;
 let projectSession = null;
 let projectSwitchBusy = false;
+let deletionTarget = null;
+let releaseEntries=[];
+let releaseBusy=false;
 let project = await load();
 const centralDialog = $("central-dialog");
 
@@ -844,6 +898,70 @@ async function centralRequest(action, data = {}) {
     throw error;
   }
   return result;
+}
+/** Aktualisiert Link und Bestätigung für die ausgewählte öffentliche Fassung. Keine Parameter oder Rückgabe. */
+function selectPublicRelease() {
+  const entry=releaseEntries.find(item=>item.id===$("release-list").value);
+  const link=$("release-url");
+  link.hidden=!entry;
+  if (entry) {link.href=entry.url;link.textContent=entry.url;}
+  $("release-ack").checked=false;
+  $("release-ack").disabled=!entry;
+  acknowledgeReleaseWithdrawal();
+}
+/** Schaltet das Zurückziehen nach ausdrücklicher Bestätigung frei. Keine Parameter oder Rückgabe. */
+function acknowledgeReleaseWithdrawal() {
+  $("release-withdraw").disabled=releaseBusy || !$("release-list").value || !$("release-ack").checked;
+}
+/** Lädt die aktiven öffentlichen Spielversionen vom Server. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function refreshPublicReleases() {
+  const result=await centralRequest("releases");
+  releaseEntries=result.releases;
+  const list=$("release-list");
+  list.replaceChildren();
+  for (const entry of releaseEntries) {
+    const option=$("central-option").content.firstElementChild.cloneNode(true);
+    option.value=entry.id;
+    option.textContent=entry.title+" · "+entry.url.split("/").at(-2);
+    list.append(option);
+  }
+  selectPublicRelease();
+}
+/** Öffnet oder aktualisiert die Verwaltung öffentlicher HTML-Fassungen. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function openPublicReleases() {
+  if (releaseBusy) return;
+  if (!$("release-dialog").open) $("release-dialog").showModal();
+  $("release-status").textContent="Spielversionen werden geladen …";
+  releaseEntries=[];
+  $("release-list").replaceChildren();
+  selectPublicRelease();
+  releaseBusy=true;
+  try {
+    await refreshPublicReleases();
+    $("release-status").textContent="";
+    if (!releaseEntries.length) $("release-status").textContent="Es gibt keine öffentliche Spielversion.";
+  } catch(error) {$("release-status").textContent=error.message;}
+  finally {releaseBusy=false;acknowledgeReleaseWithdrawal();}
+}
+/** Zieht nur die ausgewählte und bestätigte Veröffentlichungsversion zurück. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function confirmReleaseWithdrawal() {
+  if (releaseBusy || !$("release-ack").checked) return;
+  const entry=releaseEntries.find(item=>item.id===$("release-list").value);
+  if (!entry) return;
+  releaseBusy=true;
+  $("release-list").disabled=true;
+  acknowledgeReleaseWithdrawal();
+  try {
+    await centralRequest("withdraw",{id:entry.id,version:entry.version});
+    if ($("central-link").href===entry.url) $("central-link").hidden=true;
+    await refreshPublicReleases();
+    $("release-status").textContent="„"+entry.title+"“ wurde zurückgezogen. Die Spiel-URL ist nicht mehr erreichbar; Entwurf und Bluesky-Posts bleiben erhalten.";
+  } catch(error) {$("release-status").textContent=error.message;}
+  finally {
+    releaseBusy=false;
+    $("release-list").disabled=false;
+    acknowledgeReleaseWithdrawal();
+  }
 }
 
 /** Aktualisiert Liste und aktive Revision. Keine Parameter, Promise ohne Ergebnis. */
@@ -906,6 +1024,63 @@ async function flushProjectChanges() {
     catch (error) { showProjectRecovery(error.message);throw error; }
   }
 }
+/** Sichert den aktuellen vollständigen Entwurf als herunterladbare Browserkopie. Keine Parameter, Rückgabe Promise ohne Ergebnis. */
+async function keepProjectRecovery() {
+  await projectSession.localQueue.catch(ignoreProjectSaveError);
+  await saveProjectSnapshot(structuredClone(project),central,storageKey+"-recovery");
+  $("project-recovery-download").hidden=false;
+}
+/** Liefert einen leeren, noch keinem Serverprojekt zugeordneten Entwurf. Keine Parameter; Rückgabe Projektobjekt. */
+function emptyProjectDraft() {
+  return {version:1,title:"Kein Projekt geöffnet",start:"start",rooms:[{id:"start",title:"Anfang",text:"",x:100,y:100,exits:[],ending:false}]};
+}
+/** Löscht nach ausdrücklicher Bestätigung den in der Vorschau bezeichneten Entwurf. Keine Parameter, Rückgabe Promise ohne Ergebnis. */
+async function confirmProjectDeletion() {
+  if (!deletionTarget || !$("project-delete-ack").checked || projectSwitchBusy) return;
+  projectSwitchBusy=true;
+  lockProjectInputs(true);
+  $("project-delete-confirm").disabled=true;
+  let deleted=false;
+  try {
+    await flushProjectChanges();
+    await keepProjectRecovery();
+    await centralRequest("delete",deletionTarget);
+    deleted=true;
+    deletionTarget=null;
+    await projectSession.localQueue.catch(ignoreProjectSaveError);
+    projectSession.attach(null);
+    localStorage.removeItem(storageKey);
+    project=emptyProjectDraft();
+    selected=project.start;
+    deletedRoom=undefined;
+    setPreview(false);
+    fitMap();
+    $("project-delete-dialog").close();
+    await refreshCentral();
+    const next=$("central-list").value;
+    if (next) await useServerProject(await centralRequest("read",{id:next}));
+    else {
+      $("project-empty-new").hidden=false;
+      $("central-title").textContent="Projekt öffnen";
+      $("central-message").textContent="Es gibt keinen zentralen Entwurf mehr. Du kannst ein neues Projekt anlegen oder JSON importieren.";
+      centralDialog.showModal();
+    }
+    status("Projektentwurf gelöscht. Veröffentlichte Spiele bleiben erreichbar. Der bisherige Stand ist gesichert.");
+  } catch(error) {
+    if (deleted) {
+      $("project-delete-dialog").close();
+      status("Entwurf gelöscht und gesichert. Das nächste Projekt konnte nicht geöffnet werden. "+error.message);
+    } else $("project-delete-status").textContent=error.message;
+  } finally {
+    projectSwitchBusy=false;
+    $("project-delete-confirm").disabled=!$("project-delete-ack").checked;
+    lockProjectInputs(!projectSession.binding);
+  }
+}
+/** Aktualisiert die ausdrückliche Löschbestätigung. Keine Parameter oder Rückgabe. */
+function acknowledgeProjectDeletion() {
+  $("project-delete-confirm").disabled=!$("project-delete-ack").checked;
+}
 /** Führt die Projektaktionen aus. Parameter Klickereignis, Rückgabe Promise. */
 async function centralAction(event) {
   if (projectSwitchBusy || publishingStory || deletingStory) return;
@@ -949,6 +1124,15 @@ async function centralAction(event) {
       if (projectSession.blocked && projectSession.blocked.status!==409) await projectSession.retry();
       else await flushProjectChanges();
       if (projectSession.blocked) throw projectSession.blocked;
+    } else if (action==="central-delete") {
+      if (!central) throw new Error("Bitte zuerst ein Projekt öffnen.");
+      await flushProjectChanges();
+      deletionTarget={id:central.id,revision:central.revision};
+      $("project-delete-summary").textContent="„"+project.title+"“ mit "+project.rooms.length+" Szenen wird aus den zentralen Entwürfen gelöscht.";
+      $("project-delete-status").textContent="";
+      $("project-delete-ack").checked=false;
+      acknowledgeProjectDeletion();
+      $("project-delete-dialog").showModal();
     } else if (action==="central-publish") {
       if (!central) throw new Error("Bitte zuerst ein Projekt öffnen.");
       await flushProjectChanges();
@@ -1003,6 +1187,8 @@ async function discardToServerProject() {
 /** Verhindert unbehandelte bereits angezeigte Speicherfehler. Parameter Fehler, keine Rückgabe. */
 function ignoreProjectSaveError(error) {}
 if (labActor) {
+  document.body.append($("project-delete-template").content.cloneNode(true));
+  document.body.append($("release-management-template").content.cloneNode(true));
   projectMenu.querySelector(".project-menu-items").prepend($("central-actions").content.cloneNode(true));
   publishMenu.querySelector(".project-menu-items").prepend($("central-publication-actions").content.cloneNode(true));
   accountMenu.querySelector(".project-menu-items").append($("lab-account-actions").content.cloneNode(true));
@@ -1023,17 +1209,18 @@ if (labActor) {
   projectSwitchBusy=true;
   $("project-save-state").textContent="Projekt wird geöffnet …";
   $("project-save-state").dataset.state="loading";
-  for (const id of ["import","central-open","central-new","central-save","central-publish"]) $(id).disabled=true;
+  for (const id of ["import","central-open","central-new","central-save","central-publish","central-delete"]) $(id).disabled=true;
   $("lab-account").textContent = "Mein Konto · " + labActor.name;
   window.addEventListener("pageshow",restoreLabPage);
   $("lab-logout").form.elements.csrf.value = labActor.csrf;
   if (labActor.role !== "admin") $("lab-users").remove();
   if (labActor.role === "reader") {
+    $("manage-releases").hidden=true;
     $("import").hidden=true;
     $("recover-history").hidden = true;
-    for (const name of ["publish","save","create","new"]) $("central-"+name).hidden = true;
+    for (const name of ["publish","save","create","new","delete"]) $("central-"+name).hidden = true;
   }
-  for (const name of ["open","new","publish","load","create","save","recovery"]) {
+  for (const name of ["open","new","publish","load","create","save","recovery","delete"]) {
     $("central-"+name).addEventListener("click",centralAction);
   }
   $("project-retry").addEventListener("click",retryProjectSave);
@@ -1042,6 +1229,13 @@ if (labActor) {
   $("project-recovery-download").hidden=!localStorage.getItem(storageKey+"-recovery");
   $("project-recovery-download").addEventListener("click",downloadProjectRecovery);
   $("project-empty-new").addEventListener("click",createFirstProject);
+  $("project-delete-confirm").addEventListener("click",confirmProjectDeletion);
+  $("project-delete-ack").addEventListener("change",acknowledgeProjectDeletion);
+  $("manage-releases").addEventListener("click",openPublicReleases);
+  $("release-refresh").addEventListener("click",openPublicReleases);
+  $("release-list").addEventListener("change",selectPublicRelease);
+  $("release-ack").addEventListener("change",acknowledgeReleaseWithdrawal);
+  $("release-withdraw").addEventListener("click",confirmReleaseWithdrawal);
   window.addEventListener("beforeunload",protectProjectChanges);
   window.addEventListener("focus",syncProjectFromServer);
   window.addEventListener("online",retryConnectedProject);
@@ -1084,6 +1278,7 @@ async function retryConnectedProject() {
 /** Übernimmt Änderungen von anderen Geräten, wenn kein eigener Entwurf aussteht. Keine Parameter, Rückgabe Promise. */
 async function syncProjectFromServer() {
   if (!projectSession?.binding || projectSession.pending || projectSession.running || projectSwitchBusy || document.hidden) return;
+  if (pendingImport || $("project-delete-dialog")?.open) return;
   const binding={...projectSession.binding};
   try {
     const meta=await centralRequest("version",{id:binding.id});
@@ -1102,11 +1297,31 @@ async function syncProjectFromServer() {
 /** Öffnet nach Anmeldung das zuletzt verwendete Projekt und prüft Wiederherstellungskopien. Keine Parameter, Rückgabe Promise. */
 async function initializeTigerProject() {
   const restored=central;
-  const hadLocal=localStorage.getItem(storageKey)!==null;
+  let hadLocal=localStorage.getItem(storageKey)!==null;
   try {
     await refreshCentral();
     $("project-empty-new").hidden=!!$("central-list").value || labActor.role==="reader";
     let id=restored?.id;
+    if (id && !Array.from($("central-list").options).some(option=>option.value===id)) {
+      if (restored.pending!==false) {
+        projectSession.attach({id:restored.id,revision:restored.revision});
+        projectSession.pending=true;
+        const conflict=new Error("Das Projekt wurde gelöscht. Die Browseränderungen können als eigenes Projekt gesichert werden.");
+        conflict.status=409;
+        projectSession.blocked=conflict;
+        projectSession.notify();
+        showProjectRecovery(conflict.message);
+        return;
+      }
+      id=null;
+      localStorage.removeItem(storageKey);
+      hadLocal=false;
+      central=null;
+      project=emptyProjectDraft();
+      selected=project.start;
+      setPreview(false);
+      fitMap();
+    }
     if (!id) id=$("central-list").value;
     if (!id) {
       projectSession.attach(null);
@@ -1114,6 +1329,9 @@ async function initializeTigerProject() {
         projectSession.pending=true;
         showProjectRecovery("Eine frühere Bearbeitung ist in diesem Browser vorhanden. Als eigenes Projekt sichern oder als JSON exportieren.");
       } else {
+        project=emptyProjectDraft();
+        selected=project.start;
+        setPreview(false);
         $("central-message").textContent="Es gibt noch kein Projekt.";
         centralDialog.showModal();
       }
@@ -1148,7 +1366,7 @@ async function initializeTigerProject() {
     } else status("Projekt konnte nicht geöffnet werden. "+error.message);
   } finally {
     projectSwitchBusy=false;
-    for (const id of ["import","central-open","central-new","central-save","central-publish"]) $(id).disabled=false;
+    for (const id of ["import","central-open","central-new","central-save","central-publish","central-delete"]) $(id).disabled=false;
     lockProjectInputs(!projectSession.binding);
   }
 }
@@ -4463,6 +4681,20 @@ $("copy-json").addEventListener("click", async () => {
 });
 let pendingImport;
 
+/** Beschreibt die gewählte Importart mit festgehaltenem Ziel und Szenenzahlen. Keine Parameter oder Rückgabe. */
+function updateProjectImportMode() {
+  if (!pendingImport || !labActor) return;
+  const {incoming,target}=pendingImport;
+  const replacing=$("project-import-mode").value==="replace";
+  $("confirm-import").textContent="Projekt importieren";
+  $("project-import-target").textContent="Vorhandene identische Projekte werden erkannt. Abweichende Entwürfe werden nicht automatisch überschrieben.";
+  if (replacing && target) {
+    $("project-import-target").textContent="„"+target.title+"“ mit "+target.scenes+" Szenen wird durch „"+incoming.title+"“ mit "+incoming.rooms.length+" Szenen ersetzt. Titel, Start, Szenen, Ausgänge und Medien werden aus der Datei übernommen. Der bisherige Stand wird gesichert; bekannte Bluesky-Historien und veröffentlichte Spiele bleiben erhalten.";
+    $("confirm-import").textContent="Aktuelles Projekt ersetzen";
+  }
+}
+$("project-import-mode").addEventListener("change",updateProjectImportMode);
+
 function mergePublicationHistory(publications, oldArchive, accountDid = publicationAccount.did) {
   if (!publications.length) return 0;
   const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", accountDid);
@@ -4539,7 +4771,12 @@ $("file").addEventListener("change", async () => {
     if (history.publications.length) {
       incoming.publicationHistories = [...(incoming.publicationHistories ?? []),{version:1,...history}];
     }
-    pendingImport = { incoming, history };
+    let target=null;
+    if (labActor) {
+      await flushProjectChanges();
+      if (central) target={id:central.id,revision:central.revision,title:project.title,scenes:project.rooms.length};
+    }
+    pendingImport = { incoming, history, target };
     const title = incoming.title.trim() || "Unbenannte Geschichte";
     const historyAccountNote = history.publications.length
       ? history.account === publicationAccount.did
@@ -4549,6 +4786,13 @@ $("file").addEventListener("change", async () => {
           " zu einem anderen Bluesky-Konto und werden getrennt dafür gespeichert. Zum Verwalten musst du dieses Konto unter „Bluesky-Konto“ auswählen."
       : "Die Datei enthält keine Veröffentlichungshistorie.";
     $("import-summary").textContent = "„" + title + "“ ersetzt die geöffnete Geschichte. " + historyAccountNote;
+    if (labActor) {
+      $("import-summary").textContent="„"+title+"“ · "+incoming.rooms.length+" Szenen. "+historyAccountNote;
+      $("central-import-options").hidden=false;
+      $("project-import-mode").value="import";
+      $("project-import-mode").querySelector('[value="replace"]').disabled=!target;
+      updateProjectImportMode();
+    }
     $("import-status").textContent = "";
     $("import-dialog").showModal();
   } catch (error) {
@@ -4556,36 +4800,51 @@ $("file").addEventListener("change", async () => {
   }
 });
 
-$("confirm-import").addEventListener("click", async () => {
-  if (!pendingImport) return;
+/** Importiert die geprüfte JSON-Datei oder ersetzt ausdrücklich das festgehaltene Zielprojekt. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function confirmProjectImport() {
+  if (!pendingImport || projectSwitchBusy) return;
+  projectSwitchBusy=true;
+  $("confirm-import").disabled=true;
+  if (labActor) lockProjectInputs(true);
   try {
-    const { incoming, history } = pendingImport;
+    const { incoming, history, target } = pendingImport;
     let added=0;
+    let replacing=false;
     if (labActor) {
       await flushProjectChanges();
-      const saved=await centralRequest("import",{project:incoming});
-      await useServerProject({project:incoming,...saved});
+      let saved;
+      replacing=$("project-import-mode").value==="replace";
+      if (replacing) {
+        if (!target || central?.id!==target.id || central.revision!==target.revision) throw new Error("Der Projektstand hat sich geändert. Bitte den Import schließen und erneut öffnen.");
+        await keepProjectRecovery();
+        saved=await centralRequest("replace",{id:target.id,revision:target.revision,project:incoming});
+      } else saved=await centralRequest("import",{project:incoming});
+      await useServerProject(await centralRequest("read",{id:saved.id}));
     } else added = await importDungeonBackup(incoming, history);
     $("import-dialog").close();
     const sameAccount = history.account === publicationAccount.did;
-    status("Dungeon importiert." + (history.publications.length
-      ? sameAccount
-        ? " " + history.publications.length + (history.publications.length === 1 ? " Veröffentlichung ist" : " Veröffentlichungen sind") +
-          " unter „Dungeon verwalten“ verfügbar."
-        : " " + history.publications.length + (history.publications.length === 1 ? " Veröffentlichung wurde" : " Veröffentlichungen wurden") +
-          " getrennt für das ursprüngliche Konto gespeichert. Wähle dieses Konto unter „Bluesky-Konto“, um sie zu verwalten."
-      : " Die Datei enthielt keine Veröffentlichungshistorie."));
-    if (history.publications.length && sameAccount) {
+    let message="Projekt importiert.";
+    if (replacing) message="Projekt ersetzt. Der vorherige Stand ist gesichert. Veröffentlichte Spiele bleiben unverändert.";
+    if (history.publications.length) {
+      message+=" Veröffentlichungshistorie übernommen.";
+      if (!sameAccount) message+=" Wähle zum Verwalten das ursprüngliche Konto unter „Bluesky-Konto“.";
+    }
+    status(message);
+    if (!labActor && history.publications.length && sameAccount) {
       const key = history.publications[0].posts.at(-1).key;
-      const message = added
-        ? "Veröffentlichungshistorie aus der JSON-Datei übernommen."
-        : "Die Veröffentlichungen aus der JSON-Datei waren bereits vorhanden.";
-      openDungeonManagement(key, message);
+      let historyMessage="Die Veröffentlichungen aus der JSON-Datei waren bereits vorhanden.";
+      if (added) historyMessage="Veröffentlichungshistorie aus der JSON-Datei übernommen.";
+      openDungeonManagement(key, historyMessage);
     }
   } catch (error) {
     $("import-status").textContent = "Import fehlgeschlagen. " + error.message;
+  } finally {
+    projectSwitchBusy=false;
+    $("confirm-import").disabled=false;
+    if (labActor) lockProjectInputs(!projectSession.binding);
   }
-});
+}
+$("confirm-import").addEventListener("click",confirmProjectImport);
 $("import-dialog").addEventListener("close", () => { pendingImport = undefined; });
 
 await recoverEmbeddedPublicationHistory();

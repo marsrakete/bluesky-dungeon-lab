@@ -6,6 +6,8 @@ require __DIR__.'/catalog.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/users.php';
 require __DIR__.'/accounts.php';
+require __DIR__.'/project-lifecycle.php';
+require __DIR__.'/releases.php';
 require __DIR__.'/mcp.php';
 
 /** Sendet JSON mit optionalem HTTP-Status und beendet die Anfrage. */
@@ -80,7 +82,7 @@ try {
         echo str_replace('https://marsrakete.github.io/bluesky-dungeon-lab/',$config['origin'].'/',$html);
         exit;
     }
-    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/bluesky-dungeon-lab.schema.json'=>'application/json'];
+    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/player-runtime.js'=>'text/javascript','/bluesky-dungeon-lab.schema.json'=>'application/json'];
     if (isset($types[$path])) {
         header('Content-Type: '.$types[$path]);
         readfile($root.$path);
@@ -101,7 +103,9 @@ try {
         convertStory($result['project'],$config['private'],true);
         respond($result);
     }
+    if ($action === 'releases') respond(['releases'=>publishedReleases($config)]);
     if ($actor['role_code'] === 'reader') respond(['error'=>'Nur Lesezugriff'],403);
+    if ($action === 'withdraw') respond(withdrawRelease($config,$a['id'],$a['version']));
     if ($action === 'history-projects') {
         $entries = [];
         foreach (projects($db) as $entry) {
@@ -126,6 +130,11 @@ try {
         respond(putProject($db,$loaded['project'],$loaded['id'],$a['revision'])+['status'=>'Historie ergänzt']);
     }
     if ($action === 'import') respond(importProject($db,$config,$a['project']));
+    if ($action === 'replace') {
+        check(is_array($a['project'] ?? null),'Ersatzprojekt fehlt');
+        respond(changeProject($db,$config,$a['id'],$a['revision'],$a['project']));
+    }
+    if ($action === 'delete') respond(changeProject($db,$config,$a['id'],$a['revision']));
     if ($action === 'save') {
         validateStory($a['project']);
         convertStory($a['project'],$config['private'],false);
