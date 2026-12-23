@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "dungeon-werkstatt": {
+      "type": "streamable-http",
+      "url": "https://dungeon.marsrakete.de/mcp",
+      "headers": {},
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "provided",
+              "clientId": "dungeon-chatgpt",
+              "tokenEndpointAuthMethod": "client_secret_post"
+            },
+            "baseScopes": [
+              "dungeon"
+            ],
+            "defaultScopes": [
+              "dungeon"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

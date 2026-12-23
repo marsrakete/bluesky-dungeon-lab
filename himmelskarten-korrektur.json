@@ -1,0 +1,791 @@
+{
+  "reference": {
+    "title": "Kannst du den Himmel lesen?",
+    "start": "mond",
+    "rooms": [
+      {
+        "id": "mond",
+        "title": "1 · Die zwei Monde",
+        "text": "Du vergleichst zwei Ansichten desselben Mondes. Auf der Karte wirkt die Scheibe A größer als B. Welche Beobachtung wurde bei geringerem Abstand zur Erde gemacht?",
+        "exits": [
+          {
+            "label": "Ansicht A",
+            "to": "mond-richtig"
+          },
+          {
+            "label": "Ansicht B",
+            "to": "mond-hinweis"
+          }
+        ]
+      },
+      {
+        "id": "mond-richtig",
+        "title": "Richtig · Die zwei Monde",
+        "text": "Ansicht A entstand bei geringerem Abstand. Der Mond ist gleich groß geblieben. Er füllt einen größeren Teil deines Blickfelds aus, wenn er der Erde näher ist.",
+        "exits": [
+          {
+            "label": "Zu den Sternschnuppen",
+            "to": "meteore"
+          }
+        ]
+      },
+      {
+        "id": "mond-hinweis",
+        "title": "Aha · Die zwei Monde",
+        "text": "Schau noch einmal hin. Ansicht A entstand bei geringerem Abstand. Der Mond ist gleich groß geblieben. Er füllt einen größeren Teil deines Blickfelds aus, wenn er der Erde näher ist.",
+        "exits": [
+          {
+            "label": "Frage wiederholen",
+            "to": "mond"
+          },
+          {
+            "label": "Zu den Sternschnuppen",
+            "to": "meteore"
+          }
+        ]
+      },
+      {
+        "id": "meteore",
+        "title": "2 · Die Sternschnuppenspur",
+        "text": "Verlängerst du die Leuchtspuren rückwärts, treffen sie sich scheinbar in einem Punkt. Warum sieht es so aus?",
+        "exits": [
+          {
+            "label": "Alle Teilchen starten an diesem Punkt.",
+            "to": "meteore-hinweis"
+          },
+          {
+            "label": "Fast parallele Bahnen wirken durch die Perspektive so.",
+            "to": "meteore-richtig"
+          }
+        ]
+      },
+      {
+        "id": "meteore-richtig",
+        "title": "Richtig · Die Sternschnuppenspur",
+        "text": "Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.",
+        "exits": [
+          {
+            "label": "Zur Wintersonnenwende",
+            "to": "sonne"
+          }
+        ]
+      },
+      {
+        "id": "meteore-hinweis",
+        "title": "Aha · Die Sternschnuppenspur",
+        "text": "Schau noch mal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.",
+        "exits": [
+          {
+            "label": "Frage wiederholen",
+            "to": "meteore"
+          },
+          {
+            "label": "Zur Wintersonnenwende",
+            "to": "sonne"
+          }
+        ]
+      },
+      {
+        "id": "sonne",
+        "title": "3 · Der kürzeste Tag",
+        "text": "Jeder gelbe Balken reicht vom Sonnenaufgang bis zum Sonnenuntergang. Wann geht die Sonne in dieser Karte früher unter?",
+        "exits": [
+          {
+            "label": "Schon vor der Wintersonnenwende",
+            "to": "sonne-richtig"
+          },
+          {
+            "label": "Erst am Tag der Wintersonnenwende",
+            "to": "sonne-hinweis"
+          }
+        ]
+      },
+      {
+        "id": "sonne-richtig",
+        "title": "Richtig · Der kürzeste Tag",
+        "text": "In dieser Karte endet der obere Balken weiter links. Der frühere Sonnenuntergang liegt also vor der Sonnenwende. Der mittlere Balken ist trotzdem kürzer. Der Sonnenaufgang liegt dort ebenfalls später.",
+        "exits": [
+          {
+            "label": "Zum Abschluss",
+            "to": "abschluss"
+          }
+        ]
+      },
+      {
+        "id": "sonne-hinweis",
+        "title": "Aha · Der kürzeste Tag",
+        "text": "Schau noch einmal hin. In dieser Karte endet der obere Balken weiter links. Der frühere Sonnenuntergang liegt also vor der Sonnenwende. Der mittlere Balken ist trotzdem kürzer. Der Sonnenaufgang liegt dort ebenfalls später.",
+        "exits": [
+          {
+            "label": "Frage wiederholen",
+            "to": "sonne"
+          },
+          {
+            "label": "Zum Abschluss",
+            "to": "abschluss"
+          }
+        ]
+      },
+      {
+        "id": "abschluss",
+        "title": "Himmel gelesen",
+        "text": "Du hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag. \n\nGlückwunsch! 🌟",
+        "ending": true,
+        "exits": [
+          {
+            "label": "Quiz noch einmal spielen",
+            "to": "mond"
+          }
+        ]
+      }
+    ]
+  },
+  "changes": [
+    {
+      "id": "meteore-hinweis",
+      "before": "Schau noch einmal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.",
+      "after": "Schau noch mal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen."
+    },
+    {
+      "id": "abschluss",
+      "before": "Du hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag.",
+      "after": "Du hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag. \n\nGlückwunsch! 🌟"
+    }
+  ],
+  "history": {
+    "version": 1,
+    "account": "did:plc:zsy7l5koz27jhj6oftwcljx4",
+    "publications": [
+      {
+        "title": "Kannst du den Himmel lesen?",
+        "complete": true,
+        "removalStarted": false,
+        "removalComplete": false,
+        "posts": [
+          {
+            "key": "3n4itrgj7soau",
+            "room": {
+              "title": "Werkverzeichnis · 1 · Die zwei Monde"
+            },
+            "record": {
+              "text": "Werkverzeichnis · 1 · Die zwei Monde\nDie zwei Monde — Planetenuhr · Himmelswissen\n\nRaum",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 53,
+                    "byteStart": 39
+                  },
+                  "features": [
+                    {
+                      "uri": "https://marsrakete.github.io/planetenuhr/?lang=de&topic=knowledge",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 92,
+                    "byteStart": 88
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7slau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7soau",
+              "cid": "bafyreih3phebeizmv5grxhd2z4e6jdpgvk3lw52kr6ibm5www5r7zdxdwq",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7skau",
+            "room": {
+              "title": "Richtig · Die zwei Monde"
+            },
+            "record": {
+              "text": "Richtig · Die zwei Monde\n\nAnsicht A entstand bei geringerem Abstand. Der Mond ist gleich groß geblieben. Er füllt einen größeren Teil deines Blickfelds aus, wenn er der Erde näher ist.\n\nZu den Sternschnuppen",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 213,
+                    "byteStart": 192
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7siau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7skau",
+              "cid": "bafyreif32a4ea7gp5a7v6yls3gk73vl53zwlpgeqxacsuqqy4bztzkdyeq",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7sjau",
+            "room": {
+              "title": "Aha · Die zwei Monde"
+            },
+            "record": {
+              "text": "Aha · Die zwei Monde\n\nSchau noch einmal hin. Ansicht A entstand bei geringerem Abstand. Der Mond ist gleich groß geblieben. Er füllt einen größeren Teil deines Blickfelds aus, wenn er der Erde näher ist.\n\nFrage wiederholen\nZu den Sternschnuppen",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 228,
+                    "byteStart": 211
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7slau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 250,
+                    "byteStart": 229
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7siau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7sjau",
+              "cid": "bafyreighbwxy4ztb2rpzzdy6w4dsxca2ckfd4iqxryw5zflo2gsj4hnrxi",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7siau",
+            "room": {
+              "title": "2 · Die Sternschnuppenspur"
+            },
+            "record": {
+              "text": "2 · Die Sternschnuppenspur\n\nVerlängerst du die Leuchtspuren rückwärts, treffen sie sich scheinbar in einem Punkt. Warum sieht es so aus?\n\nWerke ↗\n\nAlle Teilchen starten an diesem Punkt.\nFast parallele Bahnen wirken durch die Perspektive so.",
+              "$type": "app.bsky.feed.post",
+              "embed": {
+                "$type": "app.bsky.embed.images",
+                "images": [
+                  {
+                    "alt": "Die Sternschnuppenspur — Planetenuhr · Himmelswissen - Links kreuzt die Erde ein Band aus Staub. Rechts sind vier gelbe Leuchtspuren mit gestrichelten Linien rückwärts bis zu einem gemeinsamen blauen Punkt verlängert.",
+                    "image": {
+                      "ref": {
+                        "$link": "bafkreibf5jcpwhj27tydbgudmekomi65txrbvg7ee3fximaiixbpe63vdi"
+                      },
+                      "size": 49783,
+                      "$type": "blob",
+                      "mimeType": "image/jpeg"
+                    },
+                    "aspectRatio": {
+                      "width": 960,
+                      "height": 520
+                    }
+                  }
+                ]
+              },
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 151,
+                    "byteStart": 142
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7snau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 191,
+                    "byteStart": 153
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7shau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 246,
+                    "byteStart": 192
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sgau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7siau",
+              "cid": "bafyreieetqkj2jmb2fufah5ovbkrowx42cdwryshluxdxwz6i2rxgpfyr4",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7snau",
+            "room": {
+              "title": "Werkverzeichnis · 2 · Die Sternschnuppenspur"
+            },
+            "record": {
+              "text": "Werkverzeichnis · 2 · Die Sternschnuppenspur\nDie Sternschnuppenspur — Planetenuhr · Himmelswissen\n\nRaum",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 69,
+                    "byteStart": 47
+                  },
+                  "features": [
+                    {
+                      "uri": "https://marsrakete.github.io/planetenuhr/?lang=de&topic=knowledge",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 108,
+                    "byteStart": 104
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7siau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7snau",
+              "cid": "bafyreigxx6jf2onm24bztvtw6l2qvucfcxa4s4wojk2gb73rygmzl6qvhq",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7shau",
+            "room": {
+              "title": "Aha · Die Sternschnuppenspur"
+            },
+            "record": {
+              "text": "Aha · Die Sternschnuppenspur\n\nSchau noch mal hin. Der Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.\n\nWiederholen\nWintersonnenwende",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 284,
+                    "byteStart": 273
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7siau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 302,
+                    "byteStart": 285
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sfau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7shau",
+              "cid": "bafyreifma7lixgaokh6kce5a2axjrflhynd4x4icn3azesfrnalhcpys2m",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7sgau",
+            "room": {
+              "title": "Richtig · Die Sternschnuppenspur"
+            },
+            "record": {
+              "text": "Richtig · Die Sternschnuppenspur\n\nDer Punkt ist der scheinbare Ursprung am Himmel, der Radiant. Die Teilchen bewegen sich auf fast parallelen Bahnen. Durch die Perspektive sieht es ähnlich aus wie bei Gleisen, die in der Ferne zusammenzulaufen scheinen.\n\nZur Wintersonnenwende",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 278,
+                    "byteStart": 257
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sfau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7sgau",
+              "cid": "bafyreicjxpfhrvbkkddqesdeo7dhzox5hahznochuygzjnpgfepqlzy2si",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7sfau",
+            "room": {
+              "title": "3 · Der kürzeste Tag"
+            },
+            "record": {
+              "text": "3 · Der kürzeste Tag\n\nJeder gelbe Balken reicht vom Sonnenaufgang bis zum Sonnenuntergang. Wann geht die Sonne in dieser Karte früher unter?\n\nWerke ↗\n\nSchon vor der Wintersonnenwende\nErst am Tag der Wintersonnenwende",
+              "$type": "app.bsky.feed.post",
+              "embed": {
+                "$type": "app.bsky.embed.images",
+                "images": [
+                  {
+                    "alt": "Der kürzeste Tag — Planetenuhr · Himmelswissen - Drei waagerechte gelbe Balken zeigen das Tageslicht davor, zur Sonnenwende und danach. Der mittlere Balken ist am kürzesten. Der obere endet weiter links als der mittlere.",
+                    "image": {
+                      "ref": {
+                        "$link": "bafkreiahfq7ead2ibllmmfqsnp3q47mv4qvkrzmx7yxhiuey5wuzai5qcy"
+                      },
+                      "size": 52677,
+                      "$type": "blob",
+                      "mimeType": "image/jpeg"
+                    },
+                    "aspectRatio": {
+                      "width": 960,
+                      "height": 520
+                    }
+                  }
+                ]
+              },
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 154,
+                    "byteStart": 145
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7smau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 187,
+                    "byteStart": 156
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7seau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 221,
+                    "byteStart": 188
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sdau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7sfau",
+              "cid": "bafyreifwoccyvo5imx7wfpebl7cflizs7vogsa6yobrqchz5y4d2zapmoi",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7smau",
+            "room": {
+              "title": "Werkverzeichnis · 3 · Der kürzeste Tag"
+            },
+            "record": {
+              "text": "Werkverzeichnis · 3 · Der kürzeste Tag\nDer kürzeste Tag — Planetenuhr · Himmelswissen\n\nRaum",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 59,
+                    "byteStart": 42
+                  },
+                  "features": [
+                    {
+                      "uri": "https://marsrakete.github.io/planetenuhr/?lang=de&topic=knowledge",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 98,
+                    "byteStart": 94
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sfau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7smau",
+              "cid": "bafyreibo5ykvay3n3h5netfvntjr4vlyzinms6v3p63oikpzcervkvrf4e",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7seau",
+            "room": {
+              "title": "Richtig · Der kürzeste Tag"
+            },
+            "record": {
+              "text": "Richtig · Der kürzeste Tag\n\nIn dieser Karte endet der obere Balken weiter links. Der frühere Sonnenuntergang liegt also vor der Sonnenwende. Der mittlere Balken ist trotzdem kürzer. Der Sonnenaufgang liegt dort ebenfalls später.\n\nZum Abschluss",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 248,
+                    "byteStart": 235
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7scau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7seau",
+              "cid": "bafyreiebxhrbl5fdv4aixtkxctywfqn7uhc76oztjvrgqoyiqa4nvejdj4",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7sdau",
+            "room": {
+              "title": "Aha · Der kürzeste Tag"
+            },
+            "record": {
+              "text": "Aha · Der kürzeste Tag\n\nSchau noch einmal hin. In dieser Karte endet der obere Balken weiter links. Der frühere Sonnenuntergang liegt also vor der Sonnenwende. Der mittlere Balken ist trotzdem kürzer. Der Sonnenaufgang liegt dort ebenfalls später.\n\nFrage wiederholen\nZum Abschluss",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 271,
+                    "byteStart": 254
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sfau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 285,
+                    "byteStart": 272
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7scau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7sdau",
+              "cid": "bafyreigi7ekdh7rgjfuiobun46mfrhkmjwdbmlzgqiuxuu42s7naqu34hi",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7scau",
+            "room": {
+              "title": "Himmel gelesen"
+            },
+            "record": {
+              "text": "Himmel gelesen\n\nDu hast den Rundgang geschafft. Der Mond kann größer wirken, Sternschnuppen können scheinbar aus einem Punkt kommen und der früheste Sonnenuntergang fällt nicht zwingend auf den kürzesten Tag. \n\nGlückwunsch! 🌟\n\nGeschichte beendet\n\nQuiz noch einmal spielen",
+              "$type": "app.bsky.feed.post",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 281,
+                    "byteStart": 257
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7slau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7scau",
+              "cid": "bafyreiciusf32jqom2rwq6i5atfldwxgnwtb5ye4fpyj7coj72scdwrnh4",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          },
+          {
+            "key": "3n4itrgj7slau",
+            "room": {
+              "title": "1 · Die zwei Monde"
+            },
+            "record": {
+              "tags": [
+                "DungeonStart"
+              ],
+              "text": "🏰 Kannst du den Himmel lesen? #DungeonStart\n\n1 · Die zwei Monde\n\nDu vergleichst zwei Ansichten desselben Mondes. Auf der Karte wirkt die Scheibe A größer als B. Welche Beobachtung wurde bei geringerem Abstand zur Erde gemacht?\n\nWerke ↗\n\nAnsicht A\nAnsicht B",
+              "$type": "app.bsky.feed.post",
+              "embed": {
+                "$type": "app.bsky.embed.images",
+                "images": [
+                  {
+                    "alt": "Die zwei Monde — Planetenuhr · Himmelswissen - Links eine überzeichnete elliptische Mondbahn mit der Erde rechts von der Mitte. Rechts zwei Mondscheiben nebeneinander, A ist sichtbar größer als B.",
+                    "image": {
+                      "ref": {
+                        "$link": "bafkreiahibwit5ylp6zvattwmw2oliufwsa4vywuhajttjnsuyhkeqwqrm"
+                      },
+                      "size": 45079,
+                      "$type": "blob",
+                      "mimeType": "image/jpeg"
+                    },
+                    "aspectRatio": {
+                      "width": 960,
+                      "height": 520
+                    }
+                  }
+                ]
+              },
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 46,
+                    "byteStart": 33
+                  },
+                  "features": [
+                    {
+                      "tag": "DungeonStart",
+                      "$type": "app.bsky.richtext.facet#tag"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 243,
+                    "byteStart": 234
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7soau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 254,
+                    "byteStart": 245
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7skau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 264,
+                    "byteStart": 255
+                  },
+                  "features": [
+                    {
+                      "uri": "https://bsky.app/profile/did:plc:zsy7l5koz27jhj6oftwcljx4/post/3n4itrgj7sjau",
+                      "$type": "app.bsky.richtext.facet#link"
+                    }
+                  ]
+                }
+              ],
+              "createdAt": "2026-12-12T21:24:28.222Z"
+            },
+            "receipt": {
+              "uri": "at://did:plc:zsy7l5koz27jhj6oftwcljx4/app.bsky.feed.post/3n4itrgj7slau",
+              "cid": "bafyreidy423unck34nkacln46akffaj3ngexskc67yfrfq5lxh5pmaovhe",
+              "account": "did:plc:zsy7l5koz27jhj6oftwcljx4"
+            },
+            "removed": false
+          }
+        ]
+      }
+    ]
+  }
+}

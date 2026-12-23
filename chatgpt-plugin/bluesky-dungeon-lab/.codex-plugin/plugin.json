@@ -1,0 +1,33 @@
+{
+  "interface": {
+    "capabilities": [],
+    "category": "Creativity",
+    "composerIcon": "./assets/icon.png",
+    "defaultPrompt": [
+      "Zeige meine gespeicherten Spielgeschichten.",
+      "Prüfe eine Geschichte auf verständliche Entscheidungen und schlüssige Verzweigungen.",
+      "Hilf mir, einen Szenentext zu überarbeiten."
+    ],
+    "developerName": "Markus I",
+    "displayName": "Bluesky Dungeon Lab",
+    "logo": "./assets/icon.png",
+    "longDescription": "Verbinde die private Dungeon-Werkstatt auf Tiger mit ChatGPT. Lies gespeicherte Projekte, prüfe Szenen und Verzweigungen und ändere beauftragte Szenenfelder mit Versionskontrolle. Veröffentlichungen und Medienwechsel erfolgen im Editor.",
+    "shortDescription": "Spielgeschichten bearbeiten"
+  },
+  "name": "bluesky-dungeon-lab",
+  "version": "0.1.1",
+  "description": "Interaktive Spielgeschichten auf Tiger lesen, besprechen und einzelne Szenen gezielt bearbeiten.",
+  "author": {
+    "name": "Markus I",
+    "email": "markus@marsrakete.de"
+  },
+  "keywords": [
+    "Dungeon Lab",
+    "Bluesky",
+    "Spielgeschichten",
+    "Schreiben"
+  ],
+  "homepage": "https://dungeon.marsrakete.de/",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

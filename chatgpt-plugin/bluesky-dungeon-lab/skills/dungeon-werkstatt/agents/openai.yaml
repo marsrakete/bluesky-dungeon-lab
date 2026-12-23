@@ -1,0 +1,10 @@
+{
+  "interface": {
+    "display_name": "Dungeon-Werkstatt",
+    "short_description": "Spielprojekte lesen und Szenen bearbeiten",
+    "default_prompt": "Zeige meine Projekte im Dungeon Lab und hilf mir bei einer Spielgeschichte."
+  },
+  "policy": {
+    "allow_implicit_invocation": true
+  }
+}

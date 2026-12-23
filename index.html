@@ -2,9 +2,9 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bluesky Dungeon Lab</title>
 <meta name="description" content="Verzweigte Spielgeschichten für Bluesky entwerfen, erkunden und veröffentlichen.">
 <meta name="theme-color" content="#191b30">
-<link rel="icon" href="./favicon.svg" type="image/svg+xml">
-<link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./favicon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="./favicon-32.png?v=2" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bluesky Dungeon Lab">
 <meta property="og:title" content="Bluesky Dungeon Lab">
@@ -54,6 +54,8 @@ nav, .actions { display: flex; gap: .55rem; flex-wrap: wrap; }
 .project-menu[open] > summary { border-color: var(--accent); }
 .project-menu-items { position: absolute; z-index: 20; top: calc(100% + .4rem); right: 0; min-width: 15rem; display: grid; gap: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; background: #191c30; box-shadow: 0 .6rem 1.5rem #0008; }
 .project-menu-items button, .project-menu-items a { width: 100%; text-align: left; white-space: nowrap; }
+.project-menu-items { max-height: 74dvh; overflow-y: auto; }
+#lab-account { max-width: 17rem; overflow-wrap: anywhere; white-space: normal; }
 #catalog-links ul { list-style: none; display: grid; gap: .45rem; margin: .55rem 0; padding: 0; }
 #catalog-links li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .55rem; background: #1a1e32; overflow-wrap: anywhere; }
 main { max-width: 1540px; margin: auto; padding: 1.2rem clamp(.75rem, 3vw, 2.5rem) 2rem; }
@@ -117,6 +119,10 @@ body:has(#large-map[open]) { overflow: hidden; }
 .export-download { display: inline-flex; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--accent); text-decoration: none; }
 #export-json { font-family: ui-monospace, monospace; }
 .post-dialog::backdrop { background: #090b18bd; }
+#central-dialog { padding: 1.25rem; width: min(38rem, 95vw); overflow-wrap: anywhere; }
+#central-dialog button { margin: .25rem 0; }
+#central-dialog select { width: 100%; }
+#central-link { color: #ffcd78; }
 .post-intro { padding: .8rem 1rem; display: grid; gap: .75rem; }
 .post-intro p { color: var(--muted); }
 .post-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .75rem; padding: 0 1rem 1rem; }
@@ -149,7 +155,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </style></head>
 <body>
 <style>video{display:block;width:100%;max-width:38rem;max-height:55vh;background:#0d0e17;border-radius:.65rem;margin:.75rem auto}#mp4-controls{display:grid;gap:.7rem}#game-video:empty{display:none}</style>
-<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Verwalten</summary><div class="project-menu-items"><button id="import" type="button">Dungeon-Projekt laden</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Dungeon-Projekt sichern</button><button id="html-export" type="button">Spiel als HTML speichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Dungeon verwalten</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Dungeon-Übersicht</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
+<header><h1><span aria-hidden="true">⌘</span> Bluesky Dungeon Lab</h1><nav aria-label="Projektaktionen"><details id="project-menu" class="project-menu"><summary>Projekt</summary><div class="project-menu-items"><button id="import" type="button">JSON-Datei öffnen</button><input id="file" type="file" accept=".json,.json.txt,application/json,text/plain" hidden><button id="export" type="button" aria-haspopup="dialog">Als JSON sichern</button><button id="html-export" type="button">Spiel als HTML speichern</button><button id="manage-dungeon" type="button" aria-haspopup="dialog">Lokalen Entwurf ersetzen oder löschen</button><button id="catalog-preview" type="button" aria-haspopup="dialog">Bluesky-Dungeon-Übersicht</button><a class="export-download" href="./bluesky-dungeon-lab.schema.json" download>JSON-Schema herunterladen</a></div></details><button id="post-preview" type="button" aria-haspopup="dialog">Bluesky-Vorschau</button><button id="publication-preview" type="button" aria-haspopup="dialog">Veröffentlichungsplan</button><button id="account-settings" type="button" aria-haspopup="dialog">Bluesky-Konto</button><button id="preview" class="primary" type="button">Vorschau spielen</button></nav></header>
 <main>
 <div class="overview"><label>Geschichte<textarea id="story" class="story" rows="1" spellcheck="false"></textarea></label><p id="status" role="status"></p></div>
 <details id="dungeon-art-settings" class="panel">
@@ -210,6 +216,74 @@ body:has(#large-map[open]) { overflow: hidden; }
 <div class="panel-head"><div><h2>Spielvorschau</h2><p id="route"></p></div><button id="restart">Neu starten</button></div>
 <div class="play-body"><h2 id="game-title" tabindex="-1"></h2><p id="game-text"></p><div id="game-video"></div><img id="game-illustration" class="room-illustration" hidden><div id="game-gallery" hidden><button id="gallery-prev" type="button" aria-label="Vorheriges Bild">‹</button><img id="game-gallery-image" class="room-illustration" alt=""><span id="game-gallery-count"></span><button id="gallery-next" type="button" aria-label="Nächstes Bild">›</button></div><p id="game-ending" role="status" hidden></p><div id="choices"></div><button id="back">Einen Schritt zurück</button></div>
 </section>
+<!--lab-host-->
+<template id="lab-account-actions">
+  <a class="export-download" href="/account" id="lab-account">Mein Konto</a>
+  <a class="export-download" href="/users" id="lab-users">Benutzerverwaltung</a>
+  <form method="post" action="/logout"><input type="hidden" name="csrf"><button id="lab-logout">Abmelden</button></form>
+</template>
+<template id="central-actions">
+  <button type="button" id="central-open" aria-haspopup="dialog">Projekt öffnen</button>
+  <button type="button" id="central-new">Neues Projekt</button>
+  <button type="button" id="central-save">Speichern</button>
+  <button type="button" id="central-recovery" hidden aria-haspopup="dialog">Nicht gespeicherte Änderungen prüfen</button>
+  <button type="button" id="project-recovery-download" hidden>Wiederherstellungskopie herunterladen</button>
+</template>
+<template id="central-publication-actions">
+  <button id="recover-history" type="button" aria-haspopup="dialog">Bluesky-Historie wiederherstellen</button>
+  <a class="export-download" href="/spielen/" target="_blank" rel="noopener">Veröffentlichte Geschichten</a>
+  <button type="button" id="central-publish" aria-haspopup="dialog">Spiel veröffentlichen</button>
+</template>
+<template id="action-menu-template">
+  <details class="project-menu"><summary></summary><div class="project-menu-items"></div></details>
+</template>
+<template id="publication-management-action">
+  <button id="publication-management" type="button" aria-haspopup="dialog">Bluesky-Veröffentlichungen verwalten</button>
+</template>
+<template id="central-option"><option></option></template>
+<template id="project-save-state-template"><p id="project-save-state" role="status" style="margin:0;font-size:.9rem;overflow-wrap:anywhere"></p></template>
+<template id="history-recovery-row">
+  <section class="post-card">
+    <h3></h3><p class="recovery-summary"></p>
+    <label>Zentrales Projekt<select class="recovery-project"></select></label>
+    <p class="recovery-match"></p>
+    <details><summary>Posts und Zuordnung prüfen</summary><ol></ol></details>
+    <label><input class="recovery-confirm" type="checkbox" style="width:auto"> Zuordnung geprüft, Historie diesem Projekt zuordnen</label>
+    <button class="recovery-save" type="button" disabled>Historie zentral speichern</button>
+    <p class="recovery-result" role="status"></p>
+  </section>
+</template>
+<dialog id="history-recovery-dialog" class="post-dialog" aria-labelledby="history-recovery-heading">
+  <div class="panel-head"><h2 id="history-recovery-heading">Bluesky-Historie wiederherstellen</h2><form method="dialog"><button>Schließen</button></form></div>
+  <div class="post-intro">
+    <p>Die Suche liest die öffentlichen Posts des ausgewählten Bluesky-Kontos. Prüfe die Zuordnung zu deinen zentralen Projekten. Gespeichert werden Posttexte, Datum, Verknüpfungen und Veröffentlichungsbelege. Der Entwurf und seine Medien bleiben erhalten.</p>
+    <p id="recovery-account"></p>
+    <label>Optionaler Startpost-Link<input id="recovery-start" type="url" placeholder="https://bsky.app/profile/…/post/…"></label>
+    <button id="recovery-scan" type="button">Posts suchen und Zuordnung prüfen</button>
+    <p id="recovery-status" role="status"></p>
+    <div id="recovery-results"></div>
+  </div>
+</dialog>
+<dialog id="central-dialog" class="post-dialog" aria-labelledby="central-title">
+  <h2 id="central-title">Projekt öffnen</h2>
+  <p id="central-current"></p>
+  <p>Änderungen werden automatisch gespeichert. Du kannst dein Projekt auf anderen Geräten öffnen und in der Werkstatt bearbeiten.</p>
+  <label>Projekte<select id="central-list"></select></label>
+  <p><button id="central-load">Öffnen</button></p>
+  <button id="project-empty-new" hidden>Neues Projekt anlegen</button>
+  <section id="project-recovery" hidden>
+    <h3>Nicht gespeicherte Änderungen</h3>
+    <p id="project-recovery-note"></p>
+    <p>Du kannst deine Änderungen als JSON sichern oder als eigenes Projekt übernehmen. „Gespeicherten Stand laden“ bewahrt zusätzlich eine Wiederherstellungskopie in diesem Browser.</p>
+    <button id="project-retry">Erneut speichern</button>
+    <button id="project-recovery-export">JSON sichern</button>
+    <button id="central-create">Als eigenes Projekt sichern</button>
+    <button id="project-use-server">Gespeicherten Stand laden</button>
+  </section>
+  <p id="central-message" role="status"></p>
+  <p><a id="central-link" hidden target="_blank" rel="noopener"></a></p>
+  <form method="dialog"><button>Schließen</button></form>
+</dialog>
 <dialog id="post-dialog" class="post-dialog" aria-labelledby="post-heading">
 <div class="panel-head"><div><h2 id="post-heading">Bluesky-Vorschau</h2><p id="post-count"></p></div><form method="dialog"><button autofocus>Schließen</button></form></div>
 <div class="post-intro">
@@ -332,7 +406,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </dialog>
 <dialog id="manage-dialog" class="post-dialog" aria-labelledby="manage-heading">
 <div class="panel-head"><h2 id="manage-heading">Dungeon verwalten</h2><form method="dialog"><button autofocus>Schließen</button></form></div>
-<section class="post-intro" aria-labelledby="demo-dungeon-heading">
+<section id="local-demo-section" class="post-intro" aria-labelledby="demo-dungeon-heading">
 <h3 id="demo-dungeon-heading">Demo-Dungeon laden</h3>
 <p>„Unter dem alten Observatorium“ mit sieben Räumen laden. Der aktuelle Entwurf wird ersetzt; Veröffentlichungshistorie und Bluesky-Posts bleiben erhalten.</p>
 <div class="actions"><button id="load-demo-dungeon" type="button">Demo-Dungeon laden</button></div>
@@ -342,7 +416,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 <div class="actions"><button id="confirm-load-demo" class="primary" type="button">Observatorium laden</button><button id="cancel-load-demo" type="button">Abbrechen</button></div>
 </section>
 </section>
-<section class="post-intro" aria-labelledby="delete-local-heading">
+<section id="local-delete-section" class="post-intro" aria-labelledby="delete-local-heading">
 <h3 id="delete-local-heading">Dungeon löschen</h3>
 <p>Entfernt den aktuellen Dungeon und seine Galeriebilder aus diesem Browser. Bereits veröffentlichte Bluesky-Posts und die Veröffentlichungshistorie bleiben erhalten und können unten separat verwaltet werden.</p>
 <div class="actions"><button id="delete-dungeon" class="danger" type="button">Dungeon löschen</button></div>
@@ -382,7 +456,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </section>
 </form>
 </dialog>
-</main><script>
+</main><script src="./history-recovery.js"></script><script src="./project-session.js"></script><script>
 (async () => {
 "use strict";
 
@@ -418,18 +492,59 @@ const example = {
 
 const $ = id => document.getElementById(id);
 const projectMenu = $("project-menu");
-projectMenu.addEventListener("click", event => {
-  if (event.target.closest("button, a")) projectMenu.open = false;
-});
-document.addEventListener("click", event => {
-  if (!projectMenu.contains(event.target)) projectMenu.open = false;
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && projectMenu.open) {
-    projectMenu.open = false;
-    projectMenu.querySelector("summary").focus();
+/** Erstellt ein Aktionsmenü aus der Vorlage. Parameter ID, Titel und vorhandene Aktions-IDs. Rückgabe Menüelement. */
+function createActionMenu(id, title, actions) {
+  const menu = $("action-menu-template").content.firstElementChild.cloneNode(true);
+  menu.id = id;
+  menu.querySelector("summary").textContent = title;
+  for (const action of actions) menu.querySelector(".project-menu-items").append($(action));
+  $("preview").before(menu);
+  return menu;
+}
+const publishMenu = createActionMenu("publish-menu","Veröffentlichen",["html-export","post-preview","publication-preview","catalog-preview"]);
+const accountMenu = createActionMenu("account-menu","Konto",["account-settings"]);
+$("html-export").textContent = "Als HTML herunterladen";
+$("publication-preview").textContent = "Auf Bluesky veröffentlichen";
+publishMenu.querySelector(".project-menu-items").append($("publication-management-action").content.cloneNode(true));
+const actionMenus = [projectMenu,publishMenu,accountMenu];
+/** Schließt Menüs bei einer Aktion oder beim Klick außerhalb. Parameter Klickereignis, keine Rückgabe. */
+function closeActionMenus(event) {
+  for (const menu of actionMenus) {
+    if (!menu.contains(event.target) || event.target.closest("button, a")) menu.open = false;
   }
-});
+}
+/** Schließt offene Menüs mit Escape und setzt den Fokus zurück. Parameter Tastaturereignis, keine Rückgabe. */
+function closeActionMenuWithEscape(event) {
+  if (event.key !== "Escape") return;
+  for (const menu of actionMenus) {
+    if (menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  }
+}
+document.addEventListener("click",closeActionMenus);
+document.addEventListener("keydown",closeActionMenuWithEscape);
+const labActor = document.querySelector('meta[name="lab-host"]')?.dataset;
+let labPrefix = "";
+if (labActor?.id) labPrefix = "dungeon:" + labActor.id + ":";
+// Browserdaten und Bluesky-Konten nach Werkstattkonto trennen.
+const localStorage = {
+  /** Liest den Schlüssel des Kontos. Parameter Schlüssel, Rückgabe String oder null. */
+  getItem(key) { return window.localStorage.getItem(labPrefix + key); },
+  /** Speichert Schlüssel und Wert im aktuellen Konto. Keine Rückgabe. */
+  setItem(key,value) { window.localStorage.setItem(labPrefix + key,value); },
+  /** Entfernt den übergebenen Schlüssel aus dem aktuellen Konto. Keine Rückgabe. */
+  removeItem(key) { window.localStorage.removeItem(labPrefix + key); },
+  /** Liefert die Anzahl aller Browser-Schlüssel. Keine Parameter. */
+  get length() { return window.localStorage.length; },
+  /** Liefert zum Index den Schlüssel des Kontos oder null bei Fremddaten. */
+  key(index) {
+    const name = window.localStorage.key(index);
+    if (name?.startsWith(labPrefix)) return name.slice(labPrefix.length);
+    return null;
+  }
+};
 const storageKey = "bluesky-dungeon-lab-v1";
 const svgNamespace = "http://www.w3.org/2000/svg";
 const maxCoordinate = 5000;
@@ -618,7 +733,7 @@ function status(message) {
   $("status").textContent = message;
 }
 
-const galleryDbName = "bluesky-dungeon-lab-gallery-v1";
+const galleryDbName = labPrefix + "bluesky-dungeon-lab-gallery-v1";
 let galleryDbPromise;
 function galleryDb() {
   if (!galleryDbPromise) galleryDbPromise = new Promise((resolve, reject) => {
@@ -647,19 +762,31 @@ async function galleryAssetGet(assetId) {
     request.onerror = () => reject(request.error);
   });
 }
-async function saveProjectSnapshot(snapshot) {
+/** Speichert Projekt und optionale Serverzuordnung nur im Browser. Promise ohne Ergebnis. */
+async function saveProjectSnapshot(snapshot, binding = null, key = storageKey) {
   for (const room of snapshot.rooms) for (const image of assets(room)) {
     if (image.data) await galleryAssetPut(image);
   }
   const meta=({data,...info})=>info;
   const stored={...snapshot,rooms:snapshot.rooms.map(room=>({...room,
     galleryImages:room.galleryImages?.map(meta), video:room.video && meta(room.video)}))};
-  localStorage.setItem(storageKey, JSON.stringify(stored));
+  delete stored.localBinding;
+  if (binding) stored.localBinding = binding;
+  localStorage.setItem(key, JSON.stringify(stored));
 }
 
+/** Sichert Bearbeitungen automatisch und hält eine Wiederherstellungskopie vor. Parameter optionale Statusmeldung, Rückgabe Promise. */
 async function save(message = "In diesem Browser gespeichert") {
+  if (labActor && projectSession) {
+    if (labActor.role === "reader") return;
+    projectSession.touch();
+    if (message !== "In diesem Browser gespeichert") status(message);
+    try { await projectSession.localQueue; }
+    catch { status("Die lokale Wiederherstellungskopie ist nicht verfügbar. Der Server speichert weiterhin."); }
+    return;
+  }
   try {
-    await saveProjectSnapshot(project);
+    await saveProjectSnapshot(project,central);
     status(message);
   } catch (error) {
     status("Projekt konnte nicht im Browserspeicher gesichert werden. Sichere das Projekt als JSON. " + error.message);
@@ -681,6 +808,10 @@ async function load() {
       if (!image.data) missing.push(image.title || image.assetId);
     }
     if (missing.length) status(missing.length + " Medien fehlen im Browserspeicher. Lade ein JSON-Backup mit den Mediendaten, um sie wiederherzustellen.");
+    if (document.querySelector('meta[name="lab-host"]') && loaded.localBinding) {
+      central = loaded.localBinding;
+    }
+    delete loaded.localBinding;
     return loaded;
   } catch (error) {
     status("Der lokale Stand konnte nicht geladen werden. " + error.message);
@@ -688,7 +819,343 @@ async function load() {
   }
 }
 
+let central = null;
+let projectSession = null;
+let projectSwitchBusy = false;
 let project = await load();
+const centralDialog = $("central-dialog");
+
+/** Trennt bei einem Projektwechsel die Serverzuordnung. Keine Parameter oder Rückgabe. */
+function detachCentral() {
+  central = null;
+  $("central-link").hidden = true;
+}
+
+/** Sendet Aktion und optionale Nutzdaten an Tiger. Liefert ein Promise mit der JSON-Antwort. */
+async function centralRequest(action, data = {}) {
+  const response = await fetch("/api", {
+    method:"POST", headers:{"Content-Type":"application/json","X-Dungeon":"editor","X-CSRF-Token":labActor.csrf},
+    body:JSON.stringify({action,...data})
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(result.error || "Server nicht erreichbar");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+/** Aktualisiert Liste und aktive Revision. Keine Parameter, Promise ohne Ergebnis. */
+async function refreshCentral() {
+  const list = $("central-list");
+  const result = await centralRequest("list");
+  $("central-current").textContent="";
+  if (central) $("central-current").textContent="Geöffnet · "+project.title;
+  list.replaceChildren();
+  for (const item of result.projects) {
+    const option = $("central-option").content.firstElementChild.cloneNode(true);
+    option.value = item.id;
+    option.textContent = item.title + " · " + item.scenes + " Szenen · " + item.id.slice(-6);
+    if (central && central.id === item.id) option.selected = true;
+    list.append(option);
+  }
+}
+
+/** Zeigt den Speicherzustand des aktuellen Projekts an. Parameter Sitzung, keine Rückgabe. */
+function showProjectSaveState(session) {
+  central=session.binding;
+  const output=$("project-save-state");
+  output.dataset.state="empty";
+  $("central-recovery").hidden=!session.pending && !session.blocked;
+  if (session.blocked) {output.textContent="Nicht gespeichert · "+session.blocked.message;output.dataset.state="error";}
+  else if (session.running) {output.textContent="Wird gespeichert …";output.dataset.state="saving";}
+  else if (session.pending) {output.textContent="Änderungen werden gespeichert …";output.dataset.state="pending";}
+  else if (central) {output.textContent=project.title+" · Gespeichert";output.dataset.state="saved";}
+  else output.textContent="Bitte ein Projekt öffnen oder anlegen.";
+  if (labActor?.role==="reader" && central) {
+    output.textContent=project.title+" · Nur Lesezugriff";
+    output.dataset.state="readonly";
+  }
+}
+/** Öffnet den Wiederherstellungsbereich. Parameter optionale Meldung, keine Rückgabe. */
+function showProjectRecovery(message = "") {
+  $("project-recovery").hidden=false;
+  $("central-title").textContent="Änderungen prüfen";
+  $("project-recovery-note").textContent=message || projectSession?.blocked?.message || "In diesem Browser liegen noch nicht gespeicherte Änderungen vor.";
+  $("project-retry").disabled=projectSession?.blocked?.status===409 || !central;
+  if (!centralDialog.open) centralDialog.showModal();
+}
+/** Verbindet einen geladenen Entwurf mit seiner Speichersitzung. Parameter Serverantwort, Rückgabe Promise. */
+async function useServerProject(loaded) {
+  await projectSession.localQueue.catch(ignoreProjectSaveError);
+  for (const history of loaded.project.publicationHistories ?? []) {
+    const checked=readImportedHistory(history);
+    mergePublicationHistory(checked.publications,null,checked.account);
+  }
+  const binding={id:loaded.id,revision:loaded.revision,pending:false};
+  await importDungeonBackup(validate(loaded.project),readImportedHistory(),binding);
+  central=binding;
+  projectSession.attach(binding);
+  $("project-recovery").hidden=true;
+}
+/** Sichert alle ausstehenden Änderungen vor einem Projektwechsel. Keine Parameter, Rückgabe Promise. */
+async function flushProjectChanges() {
+  if (projectSession?.pending || projectSession?.blocked || projectSession?.running) {
+    try { await projectSession.flush(); }
+    catch (error) { showProjectRecovery(error.message);throw error; }
+  }
+}
+/** Führt die Projektaktionen aus. Parameter Klickereignis, Rückgabe Promise. */
+async function centralAction(event) {
+  if (projectSwitchBusy || publishingStory || deletingStory) return;
+  const action=event.currentTarget.id;
+  const message=$("central-message");
+  const link=$("central-link");
+  if (action==="central-recovery") {showProjectRecovery();return;}
+  if (action==="central-open") {
+    $("central-title").textContent="Projekt öffnen";
+    message.textContent="";
+    if (!centralDialog.open) centralDialog.showModal();
+    try {await refreshCentral();}
+    catch(error) {message.textContent=error.message;}
+    return;
+  }
+  projectSwitchBusy=true;
+  lockProjectInputs(true);
+  try {
+    if (action==="central-load") {
+      await flushProjectChanges();
+      const id=$("central-list").value;
+      if (!id) throw new Error("Bitte ein Projekt auswählen.");
+      await useServerProject(await centralRequest("read",{id}));
+      message.textContent="Projekt geöffnet.";
+      centralDialog.close();
+    } else if (action==="central-new" || action==="central-create") {
+      if (action==="central-new") await flushProjectChanges();
+      let suggestion="Neue Geschichte";
+      if (action==="central-create") suggestion=project.title+" (Kopie)";
+      const title=prompt("Wie soll das Projekt heißen?",suggestion);
+      if (!title?.trim()) return;
+      let incoming={version:1,title:title.trim(),start:"start",rooms:[
+        {id:"start",title:"Anfang",text:"",x:100,y:100,exits:[],ending:false}
+      ]};
+      if (action==="central-create") incoming={...structuredClone(project),title:title.trim()};
+      const saved=await centralRequest("save",{project:incoming});
+      await useServerProject({project:incoming,...saved});
+      centralDialog.close();
+    } else if (action==="central-save") {
+      if (!central) throw new Error("Bitte zuerst ein Projekt öffnen.");
+      if (projectSession.blocked && projectSession.blocked.status!==409) await projectSession.retry();
+      else await flushProjectChanges();
+      if (projectSession.blocked) throw projectSession.blocked;
+    } else if (action==="central-publish") {
+      if (!central) throw new Error("Bitte zuerst ein Projekt öffnen.");
+      await flushProjectChanges();
+      if (!confirm("Gespeicherten Stand öffentlich zugänglich machen? Eine frühere Spielversion unter diesem Link wird ersetzt.")) return;
+      const published=await centralRequest("publish",central);
+      link.href=published.url;
+      link.textContent=published.url;
+      link.hidden=false;
+      $("central-title").textContent="Spiel veröffentlicht";
+      message.textContent="Spätere Änderungen erscheinen erst nach einer erneuten Veröffentlichung.";
+      if (!centralDialog.open) centralDialog.showModal();
+    }
+  } catch(error) {
+    message.textContent=error.message;
+    if (projectSession.pending || projectSession.blocked) showProjectRecovery(error.message);
+    else status(error.message);
+  } finally {
+    projectSwitchBusy=false;
+    lockProjectInputs(!projectSession.binding);
+  }
+}
+/** Sperrt Eingaben während eines Projektwechsels. Parameter Sperrstatus, keine Rückgabe. */
+function lockProjectInputs(locked) {
+  for (const selector of ["#editor",".overview","#dungeon-art-settings"]) {
+    const section=document.querySelector(selector);
+    if (section) section.inert=locked || labActor?.role==="reader";
+  }
+}
+/** Versucht eine ausstehende Netzwerkspeicherung erneut. Keine Parameter, Rückgabe Promise. */
+async function retryProjectSave() {
+  try {
+    await projectSession.retry();
+    $("project-recovery").hidden=true;
+    $("central-message").textContent="Projekt gespeichert.";
+  } catch(error) {showProjectRecovery(error.message);}
+}
+/** Lädt den Serverstand nach Sicherung der eigenen Änderungen. Keine Parameter, Rückgabe Promise. */
+async function discardToServerProject() {
+  if (!confirm("Gespeicherten Stand laden? Deine Änderungen bleiben zusätzlich als Wiederherstellungskopie in diesem Browser erhalten.")) return;
+  try {
+    if (projectSession.running) await projectSession.running.catch(ignoreProjectSaveError);
+    const snapshot=structuredClone(project);
+    await saveProjectSnapshot(snapshot,central,storageKey+"-recovery");
+    $("project-recovery-download").hidden=false;
+    await projectSession.localQueue.catch(ignoreProjectSaveError);
+    const id=central?.id || $("central-list").value;
+    if (!id) throw new Error("Bitte zuerst ein gespeichertes Projekt auswählen.");
+    await useServerProject(await centralRequest("read",{id}));
+    centralDialog.close();
+  } catch(error) {showProjectRecovery(error.message);}
+}
+/** Verhindert unbehandelte bereits angezeigte Speicherfehler. Parameter Fehler, keine Rückgabe. */
+function ignoreProjectSaveError(error) {}
+if (labActor) {
+  projectMenu.querySelector(".project-menu-items").prepend($("central-actions").content.cloneNode(true));
+  publishMenu.querySelector(".project-menu-items").prepend($("central-publication-actions").content.cloneNode(true));
+  accountMenu.querySelector(".project-menu-items").append($("lab-account-actions").content.cloneNode(true));
+  document.querySelector("header").append($("project-save-state-template").content.cloneNode(true));
+  $("manage-dungeon").hidden=true;
+  $("import").textContent="JSON importieren";
+  $("export").textContent="JSON exportieren";
+  projectSession=new DungeonProjectSession({
+    /** Liefert den bearbeiteten Projektstand. Keine Parameter, Rückgabe Projekt. */
+    capture() {return project;},
+    /** Speichert einen Snapshot mit erwarteter Revision. Parameter Bindung und Projekt, Rückgabe Promise mit neuer Revision. */
+    write(binding,snapshot) {return centralRequest("save",{...binding,project:validate(snapshot)});},
+    /** Sichert einen Snapshot zur Wiederherstellung. Parameter Projekt und Bindung, Rückgabe Promise. */
+    backup(snapshot,binding) {return saveProjectSnapshot(snapshot,binding);},
+    changed:showProjectSaveState
+  });
+  lockProjectInputs(true);
+  projectSwitchBusy=true;
+  $("project-save-state").textContent="Projekt wird geöffnet …";
+  $("project-save-state").dataset.state="loading";
+  for (const id of ["import","central-open","central-new","central-save","central-publish"]) $(id).disabled=true;
+  $("lab-account").textContent = "Mein Konto · " + labActor.name;
+  window.addEventListener("pageshow",restoreLabPage);
+  $("lab-logout").form.elements.csrf.value = labActor.csrf;
+  if (labActor.role !== "admin") $("lab-users").remove();
+  if (labActor.role === "reader") {
+    $("import").hidden=true;
+    $("recover-history").hidden = true;
+    for (const name of ["publish","save","create","new"]) $("central-"+name).hidden = true;
+  }
+  for (const name of ["open","new","publish","load","create","save","recovery"]) {
+    $("central-"+name).addEventListener("click",centralAction);
+  }
+  $("project-retry").addEventListener("click",retryProjectSave);
+  $("project-use-server").addEventListener("click",discardToServerProject);
+  $("project-recovery-export").addEventListener("click",openJsonExport);
+  $("project-recovery-download").hidden=!localStorage.getItem(storageKey+"-recovery");
+  $("project-recovery-download").addEventListener("click",downloadProjectRecovery);
+  $("project-empty-new").addEventListener("click",createFirstProject);
+  window.addEventListener("beforeunload",protectProjectChanges);
+  window.addEventListener("focus",syncProjectFromServer);
+  window.addEventListener("online",retryConnectedProject);
+}
+/** Lädt die letzte verworfene Bearbeitung als vollständige JSON-Datei herunter. Keine Parameter, Rückgabe Promise. */
+async function downloadProjectRecovery() {
+  try {
+    const snapshot=JSON.parse(localStorage.getItem(storageKey+"-recovery"));
+    if (!snapshot) throw new Error("Keine Wiederherstellungskopie vorhanden.");
+    delete snapshot.localBinding;
+    for (const room of snapshot.rooms) for (const medium of assets(room)) {
+      if (!medium.data) medium.data=await galleryAssetGet(medium.assetId);
+      if (!medium.data) throw new Error("Ein Medium fehlt in der Wiederherstellungskopie.");
+    }
+    const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;
+    link.download=projectFilename(snapshot.title+" Wiederherstellung");
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+  } catch(error) {status(error.message);}
+}
+/** Öffnet den Dialog zum Anlegen des ersten Projekts. Keine Parameter, Rückgabe Promise. */
+async function createFirstProject() {
+  await centralAction({currentTarget:$("central-new")});
+}
+/** Warnt beim Schließen vor noch nicht gespeicherten Bearbeitungen. Parameter Ereignis, keine Rückgabe. */
+function protectProjectChanges(event) {
+  if (projectSession?.pending || projectSession?.running) {
+    event.preventDefault();
+    event.returnValue="";
+  }
+}
+/** Wiederholt ausstehende Netzwerkspeicherungen nach Verbindungsrückkehr. Keine Parameter, Rückgabe Promise. */
+async function retryConnectedProject() {
+  if (projectSession?.pending && projectSession.binding && projectSession.blocked?.status!==409) {
+    try {await projectSession.retry();} catch(error) {showProjectRecovery(error.message);}
+  }
+}
+/** Übernimmt Änderungen von anderen Geräten, wenn kein eigener Entwurf aussteht. Keine Parameter, Rückgabe Promise. */
+async function syncProjectFromServer() {
+  if (!projectSession?.binding || projectSession.pending || projectSession.running || projectSwitchBusy || document.hidden) return;
+  const binding={...projectSession.binding};
+  try {
+    const meta=await centralRequest("version",{id:binding.id});
+    if (meta.revision===binding.revision) return;
+    const loaded=await centralRequest("read",{id:binding.id});
+    if (!projectSession.pending && !projectSession.running && !projectSwitchBusy && projectSession.binding?.id===binding.id
+        && projectSession.binding.revision===binding.revision) {
+      projectSwitchBusy=true;
+      lockProjectInputs(true);
+      try {await useServerProject(loaded);}
+      finally {projectSwitchBusy=false;lockProjectInputs(false);}
+      status("Aktueller Projektstand aus der Werkstatt übernommen.");
+    }
+  } catch { /* Die letzte geladene Fassung bleibt bei Verbindungsfehlern sichtbar. */ }
+}
+/** Öffnet nach Anmeldung das zuletzt verwendete Projekt und prüft Wiederherstellungskopien. Keine Parameter, Rückgabe Promise. */
+async function initializeTigerProject() {
+  const restored=central;
+  const hadLocal=localStorage.getItem(storageKey)!==null;
+  try {
+    await refreshCentral();
+    $("project-empty-new").hidden=!!$("central-list").value || labActor.role==="reader";
+    let id=restored?.id;
+    if (!id) id=$("central-list").value;
+    if (!id) {
+      projectSession.attach(null);
+      if (hadLocal) {
+        projectSession.pending=true;
+        showProjectRecovery("Eine frühere Bearbeitung ist in diesem Browser vorhanden. Als eigenes Projekt sichern oder als JSON exportieren.");
+      } else {
+        $("central-message").textContent="Es gibt noch kein Projekt.";
+        centralDialog.showModal();
+      }
+      return;
+    }
+    const loaded=await centralRequest("read",{id});
+    const differs=JSON.stringify(recordFingerprint(project))!==JSON.stringify(recordFingerprint(loaded.project));
+    const needsRecovery=hadLocal && labActor.role!=="reader" && (restored?.pending===true || (!restored && differs)
+      || (restored?.pending===undefined && differs));
+    if (needsRecovery) {
+      let binding=null;
+      if (restored) binding={id:restored.id,revision:restored.revision};
+      projectSession.attach(binding);
+      projectSession.pending=true;
+      if (restored && restored.revision!==loaded.revision) {
+        const conflict=new Error("Das Projekt wurde inzwischen an anderer Stelle geändert. Bitte beide Stände prüfen.");
+        conflict.status=409;
+        projectSession.blocked=conflict;
+      }
+      projectSession.notify();
+      showProjectRecovery();
+    } else await useServerProject(loaded);
+  } catch(error) {
+    let binding=null;
+    if (restored) binding={id:restored.id,revision:restored.revision};
+    projectSession.attach(binding);
+    if (hadLocal && labActor.role!=="reader") {
+      projectSession.pending=true;
+      projectSession.blocked=error;
+      projectSession.notify();
+      showProjectRecovery("Verbindung zum Projekt fehlt. Die Wiederherstellungskopie bleibt erhalten. "+error.message);
+    } else status("Projekt konnte nicht geöffnet werden. "+error.message);
+  } finally {
+    projectSwitchBusy=false;
+    for (const id of ["import","central-open","central-new","central-save","central-publish"]) $(id).disabled=false;
+    lockProjectInputs(!projectSession.binding);
+  }
+}
+/** Lädt nach Rückkehr aus dem Seiten-Cache die aktuelle Sitzung. Eingabe Seitenereignis, keine Rückgabe. */
+function restoreLabPage(event) {
+  if (event.persisted) location.reload();
+}
 let deletedRoom;
 let selected = project.start;
 let mapZoom = 1;
@@ -2042,8 +2509,8 @@ $("save-catalog-preferences").addEventListener("click", () => {
 });
 
 $("catalog-preview").addEventListener("click", () => {
-  projectMenu.open = false;
-  projectMenu.querySelector("summary").focus();
+  publishMenu.open = false;
+  publishMenu.querySelector("summary").focus();
   renderCatalogPreferenceFields();
   $("catalog-result").textContent = "";
   $("catalog-result-link").hidden = true;
@@ -2158,6 +2625,128 @@ $("catalog-form").addEventListener("submit", async event => {
 
 const postKeyPattern = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/;
 const discoveryLimit = 500;
+let recoveryScanRunning = false;
+let recoveryVersions = new Map();
+/** Öffnet die Wiederherstellung für das gewählte Bluesky-Konto. Keine Parameter oder Rückgabe. */
+function openHistoryRecovery() {
+  $("recovery-account").textContent = "Konto · @" + publicationAccount.handle;
+  $("history-recovery-dialog").showModal();
+}
+/** Erstellt eine Prüfzeile für eine Veröffentlichung. Parameter Gruppe und Kontoprofil, keine Rückgabe. */
+function renderRecoveryGroup(group, account) {
+  const row = $("history-recovery-row").content.firstElementChild.cloneNode(true);
+  row.querySelector("h3").textContent = group.title;
+  const select = row.querySelector("select");
+  const confirm = row.querySelector(".recovery-confirm");
+  const button = row.querySelector(".recovery-save");
+  const message = row.querySelector(".recovery-result");
+  const summary = row.querySelector(".recovery-summary");
+  summary.textContent = group.posts.length + " Posts · " + group.missing.length + " nicht verfügbare Links";
+  if (group.cross.length) summary.textContent += " · Verbindungen zu anderen Geschichten";
+  const empty = $("central-option").content.firstElementChild.cloneNode(true);
+  empty.value = "";
+  empty.textContent = "Projekt auswählen";
+  select.append(empty);
+  for (const match of group.matches) {
+    const option = empty.cloneNode(true);
+    option.value = match.id;
+    option.textContent = match.title + " · " + match.total + " Szenen · " + match.matched + " passende Posts · " + match.id.slice(-6);
+    select.append(option);
+  }
+  if (group.automatic) select.value = group.automatic;
+  for (const post of group.posts) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = "https://bsky.app/profile/" + account.did + "/post/" + post.uri.split("/").at(-1);
+    link.textContent = post.value.text.split("\n")[0] + " · " + post.value.createdAt;
+    link.target = "_blank";
+    link.rel = "noopener";
+    item.append(link);
+    row.querySelector("ol").append(item);
+  }
+  /** Aktualisiert Prüfhinweise nach einer Projektauswahl. Keine Parameter oder Rückgabe. */
+  function selectionChanged() {
+    confirm.checked = false;
+    button.disabled = true;
+    const match = group.matches.find(item=>item.id===select.value);
+    const info = row.querySelector(".recovery-match");
+    if (!match) { info.textContent = "Keine Zuordnung gewählt. Es wird nichts gespeichert."; return; }
+    let text = match.matched + " von " + match.total + " Szenen stimmen im Text überein.";
+    if (group.automatic===match.id) text += " Eindeutiger Text- und Verknüpfungsabgleich.";
+    else text += " Manuelle Prüfung erforderlich.";
+    if (match.missing.length) text += " Fehlende Szenen · " + match.missing.join(", ") + ".";
+    if (match.ambiguous.length) text += " Mehrdeutige Posts · " + match.ambiguous.length + ".";
+    if (match.mismatched.length) text += " Nicht exakt zugeordnete Posts · " + match.mismatched.length + " (etwa Karte, Werkverzeichnis oder geänderter Text).";
+    if (match.auxiliary.length) text += " Zugehörige Karten oder Werkverzeichnisse · " + match.auxiliary.length + ".";
+    if (match.exits.length) text += " Abweichende Verknüpfungen · " + match.exits.join(", ") + ".";
+    info.textContent = text;
+  }
+  /** Aktiviert das Speichern nach ausdrücklicher Prüfung. Keine Parameter oder Rückgabe. */
+  function confirmationChanged() { button.disabled = !select.value || !confirm.checked; }
+  /** Speichert ausschließlich die geprüfte Historie. Keine Parameter, Promise ohne Ergebnis. */
+  async function saveRecoveryGroup() {
+    const match = group.matches.find(item=>item.id===select.value);
+    if (!match || !confirm.checked) return;
+    button.disabled = true;
+    select.disabled = confirm.disabled = true;
+    try {
+      const history = DungeonHistoryRecovery.history(group,match,account);
+      const saved = await centralRequest("history-restore",{id:match.id,revision:recoveryVersions.get(match.id),history});
+      recoveryVersions.set(match.id,saved.revision);
+      if (projectSession?.binding?.id===match.id) await syncProjectFromServer();
+      message.textContent = saved.status + " · zentral gespeichert. Den Entwurf erneut laden, um die Historie hier zu übernehmen.";
+      button.textContent = "Gespeichert";
+    } catch (error) {
+      message.textContent = error.message;
+      select.disabled = confirm.disabled = false;
+      button.disabled = false;
+    }
+  }
+  select.addEventListener("change",selectionChanged);
+  confirm.addEventListener("change",confirmationChanged);
+  button.addEventListener("click",saveRecoveryGroup);
+  selectionChanged();
+  $("recovery-results").append(row);
+}
+/** Verwendet die vorhandene Kontosuche und vergleicht verlinkte Posts mit zentralen Entwürfen. Keine Parameter, Promise ohne Ergebnis. */
+async function scanHistoryRecovery() {
+  if (recoveryScanRunning) return;
+  const message = $("recovery-status");
+  const account = {...publicationAccount};
+  recoveryScanRunning = true;
+  $("recovery-scan").disabled = true;
+  $("recovery-results").replaceChildren();
+  message.textContent = "Öffentliche Kontoposts und zentrale Projekte werden gelesen …";
+  try {
+    const projects = (await centralRequest("history-projects")).projects;
+    recoveryVersions = new Map(projects.map(item=>[item.id,item.revision]));
+    const posts = await listCatalogPosts();
+    if (publicationAccount.did!==account.did) throw new Error("Bluesky-Konto wurde gewechselt. Bitte Suche neu starten.");
+    const roots = catalogLinks(posts,{posts:[...posts.values()].filter(item=>item.value.tags?.includes(catalogTag))})
+      .map(item=>parseBlueskyPostLink(item.url).key);
+    const start = $("recovery-start").value.trim();
+    if (start) {
+      const parsed = parseBlueskyPostLink(start);
+      if (!isConfiguredAccountLink(parsed.profile)) throw new Error("Startpost gehört nicht zum gewählten Konto.");
+      if (!posts.has(parsed.key)) throw new Error("Startpost ist im Konto nicht mehr vorhanden.");
+      roots.push(parsed.key);
+    }
+    const groups = DungeonHistoryRecovery.analyze(posts,account,projects,roots);
+    for (const group of groups) renderRecoveryGroup(group,account);
+    message.textContent = posts.size + " Kontoposts gelesen · " + groups.length + " Geschichten gefunden · "
+      + groups.filter(item=>item.automatic).length + " eindeutig zugeordnet. Prüfen und pro Geschichte speichern.";
+    if (!groups.length) message.textContent += " Bei älteren Posts ohne Startmarkierung einen Startpost-Link angeben.";
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    recoveryScanRunning = false;
+    $("recovery-scan").disabled = false;
+  }
+}
+if (labActor) {
+  $("recover-history").addEventListener("click",openHistoryRecovery);
+  $("recovery-scan").addEventListener("click",scanHistoryRecovery);
+}
 let discoveryController;
 let discoveryResults = [];
 
@@ -2421,7 +3010,15 @@ async function checkPostsForRemoval(plan, read) {
   }));
 }
 
-function openDungeonManagement(key, message = "") {
+/** Öffnet lokale Entwurfsaktionen oder Bluesky-Verwaltung. Parameter optionale Veröffentlichungs-ID, Meldung und lokaler Modus. Keine Rückgabe. */
+function openDungeonManagement(key, message = "", local = false) {
+  $("manage-heading").textContent = "Bluesky-Veröffentlichungen verwalten";
+  if (local) $("manage-heading").textContent = "Lokalen Entwurf ersetzen oder löschen";
+  for (const section of $("manage-dialog").children) {
+    if (section.classList.contains("panel-head")) continue;
+    const localSection = ["local-demo-section","local-delete-section"].includes(section.id);
+    section.hidden = localSection !== local;
+  }
   renderDungeonManagement();
   if (key && deleteOptions.some(({ plan }) => plan.posts.at(-1).key === key)) {
     $("delete-plan").value = key;
@@ -2431,7 +3028,8 @@ function openDungeonManagement(key, message = "") {
   $("manage-dialog").showModal();
 }
 
-$("manage-dungeon").addEventListener("click", () => openDungeonManagement());
+$("manage-dungeon").addEventListener("click", () => openDungeonManagement(undefined,"",true));
+$("publication-management").addEventListener("click", () => openDungeonManagement());
 $("manage-publication").addEventListener("click", () => {
   const key = displayedPublication?.posts.at(-1).key;
   $("publication-dialog").close();
@@ -2480,6 +3078,7 @@ $("confirm-load-demo").addEventListener("click", async () => {
   const demo = validate(structuredClone(example));
   try {
     await saveProjectSnapshot(demo);
+    detachCentral();
     project = demo;
     deletedRoom = undefined;
     selected = project.start;
@@ -2511,6 +3110,7 @@ $("confirm-delete-dungeon").addEventListener("click", async () => {
   ] };
   try {
     await saveProjectSnapshot(empty);
+    detachCentral();
     project = empty;
     deletedRoom = undefined;
     selected = project.start;
@@ -3152,12 +3752,13 @@ $("apply-image-batch").addEventListener("click", async () => {
   const updates = new Map(selectedImages.map(({ room, image }) => [room.id, image]));
   const rooms = project.rooms.map(room => updates.has(room.id) ? { ...room, image: updates.get(room.id) } : room);
   try {
-    await saveProjectSnapshot({ ...project, rooms });
+    await saveProjectSnapshot({ ...project, rooms },central);
   } catch {
     $("batch-import-status").textContent = "Im Browserspeicher ist nicht genug Platz oder der Zugriff ist gesperrt.";
     return;
   }
   project.rooms = rooms;
+  await save();
   stagedImageBatch = undefined;
   $("batch-import-list").replaceChildren();
   $("apply-image-batch").hidden = true;
@@ -3886,13 +4487,15 @@ async function recoverEmbeddedPublicationHistory() {
     mergePublicationHistory(history.publications, localStorage.getItem(archiveKey), history.account);
     const { publicationHistory, ...story } = project;
     await saveProjectSnapshot(story);
+    detachCentral();
     project = story;
   } catch (error) {
     status("Veröffentlichungshistorie konnte nicht übernommen werden. " + error.message);
   }
 }
 
-async function importDungeonBackup(incoming, history) {
+/** Übernimmt Projekt, Historie und optionale Serverzuordnung. Promise mit Zahl ergänzter Veröffentlichungen. */
+async function importDungeonBackup(incoming, history, binding = null) {
   if (publishingStory || deletingStory) throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", history.account);
   const oldArchive = history.publications.length ? localStorage.getItem(archiveKey) : null;
@@ -3901,7 +4504,7 @@ async function importDungeonBackup(incoming, history) {
     for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
       if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
     }
-    await saveProjectSnapshot(incoming);
+    await saveProjectSnapshot(incoming,binding);
   } catch (error) {
     if (added) {
       if (oldArchive === null) localStorage.removeItem(archiveKey);
@@ -3909,6 +4512,7 @@ async function importDungeonBackup(incoming, history) {
     }
     throw error;
   }
+  detachCentral();
   project = incoming;
   deletedRoom = undefined;
   selected = project.start;
@@ -3932,6 +4536,9 @@ $("file").addEventListener("change", async () => {
       Object.assign(room.video,await inspectMp4(blob),{assetId:"video-"+crypto.randomUUID()});
     }
     const history = readImportedHistory(publicationHistory);
+    if (history.publications.length) {
+      incoming.publicationHistories = [...(incoming.publicationHistories ?? []),{version:1,...history}];
+    }
     pendingImport = { incoming, history };
     const title = incoming.title.trim() || "Unbenannte Geschichte";
     const historyAccountNote = history.publications.length
@@ -3953,7 +4560,12 @@ $("confirm-import").addEventListener("click", async () => {
   if (!pendingImport) return;
   try {
     const { incoming, history } = pendingImport;
-    const added = await importDungeonBackup(incoming, history);
+    let added=0;
+    if (labActor) {
+      await flushProjectChanges();
+      const saved=await centralRequest("import",{project:incoming});
+      await useServerProject({project:incoming,...saved});
+    } else added = await importDungeonBackup(incoming, history);
     $("import-dialog").close();
     const sameAccount = history.account === publicationAccount.did;
     status("Dungeon importiert." + (history.publications.length
@@ -4013,5 +4625,9 @@ mapLayoutObserver.observe(document.querySelector(".overview"));
 window.addEventListener("resize", updateMapPanelHeight);
 fitMap();
 loadImageApiStatus();
+if (labActor) {
+  await initializeTigerProject();
+  setInterval(syncProjectFromServer,30000);
+}
 })();
 </script></body></html>

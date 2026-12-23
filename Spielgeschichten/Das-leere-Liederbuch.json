@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "title": "Das leere Liederbuch",
+  "start": "foyer",
+  "artStyle": "Kleines Nachtmuseum in mattem Tannengrün, Papierweiß und Bernsteinlicht. Feine Bleistiftkonturen auf Papier. Keine Bildtexte als Voraussetzung zum Rätsellösen.",
+  "rooms": [
+    {
+      "id": "foyer",
+      "title": "Foyer",
+      "text": "Im Liederbuch fehlen vier Wörter. „Irgendwo im Museum“, sagt die Aufsicht. „Der Chor wartet schon.“",
+      "x": 360,
+      "y": 230,
+      "exits": [
+        {
+          "label": "🚪 Winterstraße",
+          "to": "strasse"
+        },
+        {
+          "label": "🚪 Druckerei",
+          "to": "druck"
+        },
+        {
+          "label": "🚪 Spieluhren",
+          "to": "uhr"
+        },
+        {
+          "label": "🚪 Treppenhaus",
+          "to": "treppe"
+        },
+        {
+          "label": "🚪 Zur Chorprobe",
+          "to": "probe"
+        },
+        {
+          "to": "hinweis",
+          "label": "❔ Spielhilfe"
+        }
+      ],
+      "artHint": "Aufgeschlagenes Liederbuch auf grünem Pult, vier dunkle Türbögen, bernsteinfarbener Lichtstreifen."
+    },
+    {
+      "id": "strasse",
+      "title": "Die Winterstraße",
+      "text": "Hinter der Scheibe steht eine Häuserzeile aus Pappe. In einer Schneeverwehung steckt ein Schild, kaum größer als eine Briefmarke: ① BALD.",
+      "x": 20,
+      "y": 20,
+      "exits": [
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        }
+      ],
+      "artHint": "Verschneites Pappmodell in einer Vitrine; winziges Messingschild und ein warmes Fenster."
+    },
+    {
+      "id": "druck",
+      "title": "Die Druckerei",
+      "text": "Auf der Presse liegt ein frischer Abzug. Auf dem Papier ist nur ein Wort zu lesen. Jemand hat eine kleine Zwei daneben geschrieben: ② IST.",
+      "x": 230,
+      "y": 20,
+      "exits": [
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        }
+      ],
+      "artHint": "Alte Handpresse mit schwarzer Druckerschwärze, ein frischer Abzug im Seitenlicht."
+    },
+    {
+      "id": "uhr",
+      "title": "Der Spieluhrensaal",
+      "text": "Drei Spieluhren stehen in der Vitrine. Die mittlere spielt noch, obwohl sie längst hätte aufhören sollen. Unter ihrem Sockel steht: ③ HEILIGE.",
+      "x": 460,
+      "y": 20,
+      "exits": [
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        }
+      ],
+      "artHint": "Drei alte Spieluhren, die mittlere offen, ihr Räderwerk leuchtet golden."
+    },
+    {
+      "id": "treppe",
+      "title": "Das Treppenhaus",
+      "text": "Durch die halb offene Tür dringt ein Chor. Auf der untersten Stufe liegt ein umgeknickter Notizzettel: ④ NACHT. Jemand hat einen kleinen Stern daneben gemalt.",
+      "x": 710,
+      "y": 20,
+      "exits": [
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        },
+        {
+          "label": "🚪 Zur Chorprobe",
+          "to": "probe"
+        }
+      ],
+      "artHint": "Terrakotta-Treppe, heller Türspalt, gefalteter Zettel auf der untersten Stufe."
+    },
+    {
+      "id": "probe",
+      "title": "Die Chorprobe",
+      "text": "Der Chor verstummt mitten im Lied. Die Dirigentin lässt die Hände oben und nickt dir zu. Du sollst die letzte Strophe anstimmen. Mit welchen vier Wörtern beginnst du?",
+      "x": 360,
+      "y": 460,
+      "exits": [
+        {
+          "label": "▶ Bald ist heilige Nacht",
+          "to": "ende"
+        },
+        {
+          "label": "▶ Bald kommt der Heiligabend",
+          "to": "falsch"
+        },
+        {
+          "label": "❔ Spielhilfe",
+          "to": "hinweis"
+        },
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        }
+      ],
+      "artHint": "Chor von der Schwelle aus, Hände der Dirigentin in der Luft, freundlicher wartender Blick."
+    },
+    {
+      "id": "falsch",
+      "title": "Noch einmal",
+      "text": "Die Dirigentin schüttelt lächelnd den Kopf. „Fast. Der Anfang stimmt schon.“ Sie hebt noch einmal die Hände.",
+      "x": 20,
+      "y": 460,
+      "exits": [
+        {
+          "label": "▶ Noch einmal versuchen",
+          "to": "probe"
+        },
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        }
+      ]
+    },
+    {
+      "id": "hinweis",
+      "title": "Die Eselsohren",
+      "text": "Suche in den vier Sälen je ein Wort. Die Zahlen zeigen dir die Reihenfolge. Mit der fertigen Zeile kannst du zur Chorprobe.",
+      "x": 730,
+      "y": 460,
+      "exits": [
+        {
+          "label": "🚪 Zurück zum Foyer",
+          "to": "foyer"
+        },
+        {
+          "label": "🚪 Zur Chorprobe",
+          "to": "probe"
+        }
+      ]
+    },
+    {
+      "id": "ende",
+      "title": "Der Chor antwortet",
+      "text": "Du singst: „Bald ist heilige Nacht.“\nDer Chor antwortet: „Chor der Engel erwacht.“\n\n„Leise rieselt der Schnee“ · Eduard Ebel, 1895.",
+      "x": 360,
+      "y": 670,
+      "exits": [],
+      "artHint": "Aufgeschlagenes Liederbuch im Kerzenlicht. Hinter der halb offenen Tür singt ein Chor; am Fenster fällt leise Schnee.",
+      "ending": true
+    }
+  ]
+}
