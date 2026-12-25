@@ -120,8 +120,25 @@ body:has(#large-map[open]) { overflow: hidden; }
 #export-json { font-family: ui-monospace, monospace; }
 .post-dialog::backdrop { background: #090b18bd; }
 #central-dialog { padding: 1.25rem; width: min(38rem, 95vw); overflow-wrap: anywhere; }
+#central-dialog.project-browser { width: min(76rem, calc(100% - 1.5rem)); max-height: 92dvh; overflow-y: auto; }
 #central-dialog button { margin: .25rem 0; }
 #central-dialog select { width: 100%; }
+.central-project-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr)); gap:.8rem; margin:.8rem 0; }
+.central-project-card { display:grid; align-content:start; gap:.65rem; padding:1rem; border:1px solid var(--line); border-radius:.8rem; background:#20243b; min-width:0; }
+.central-project-card h3 { font-size:1.08rem; overflow-wrap:anywhere; }
+.central-project-card p { color:var(--muted); line-height:1.5; overflow-wrap:anywhere; }
+.central-project-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); gap:.45rem .8rem; }
+.central-project-meta p { margin:0; }
+.central-project-meta strong { color:#f0effb; }
+.central-project-card a { color:var(--accent); overflow-wrap:anywhere; }
+.central-project-card.is-open { border-color:var(--accent); box-shadow:0 0 0 1px #c8b7ff55; }
+#runtime-error { margin:.6rem 0 0; padding:.75rem; border:1px solid #e48d9c; border-radius:.6rem; background:#381b2b; color:#ffe5ea; overflow-wrap:anywhere; }
+#runtime-error summary { cursor:pointer; margin-top:.4rem; }
+#runtime-error pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; }
+@media (max-width:640px) { #central-dialog.project-browser { padding:.85rem; } .central-project-card { padding:.75rem; } }
+#browser-storage-dialog { padding: 1.25rem; }
+#browser-storage-media { display: grid; gap: .65rem; }
+#browser-storage-media summary { cursor: pointer; font-weight: 650; }
 #central-link { color: #ffcd78; }
 .post-intro { padding: .8rem 1rem; display: grid; gap: .75rem; }
 .post-intro p { color: var(--muted); }
@@ -224,6 +241,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 </template>
 <template id="central-actions">
   <button type="button" id="central-open" aria-haspopup="dialog">Projekt öffnen</button>
+  <button type="button" id="central-close">Aktuelles Projekt schließen</button>
   <button type="button" id="central-new">Neues Projekt</button>
   <button type="button" id="central-save">Speichern</button>
   <button type="button" id="central-delete" class="danger" aria-haspopup="dialog">Projekt löschen</button>
@@ -254,6 +272,8 @@ body:has(#large-map[open]) { overflow: hidden; }
   <button id="publication-management" type="button" aria-haspopup="dialog">Bluesky-Veröffentlichungen verwalten</button>
 </template>
 <template id="central-option"><option></option></template>
+<template id="central-project-card"><article class="central-project-card"><h3></h3><div class="central-project-meta"><p data-project-date></p><p data-project-revision></p><p data-project-scenes></p><p data-project-html></p><p data-project-bsky></p></div><p data-project-recovery hidden></p><a data-project-html-link target="_blank" rel="noopener" hidden></a><a data-project-bsky-link target="_blank" rel="noopener" hidden></a><button type="button" data-project-open>Öffnen</button></article></template>
+<template id="project-close-template"><dialog id="project-close-dialog" class="post-dialog" aria-labelledby="project-close-heading"><h2 id="project-close-heading">Aktuelles Projekt schließen?</h2><p id="project-close-summary"></p><p id="project-close-recovery"></p><p>Die lokale Projektkopie und ausschließlich diesem Projekt zugeordnete Mediendateien werden aus diesem Browser entfernt. Das zentrale Projekt und bereits veröffentlichte Fassungen bleiben erhalten.</p><p id="project-close-status" role="status"></p><div class="actions"><button id="project-close-confirm" class="danger" type="button">Projekt schließen</button><form method="dialog"><button id="project-close-cancel">Abbrechen</button></form></div></dialog></template>
 <template id="standalone-room-template"><article hidden tabindex="-1"><aside class="player-media"></aside><section class="scene-content"><small></small><h1></h1><p></p><nav class="scene-choices" aria-label="Entscheidungen"></nav></section></article></template>
 <template id="standalone-image-template"><figure class="player-slide"><button type="button" class="player-zoom" aria-label="Bild vergrößern"><img decoding="async"></button><figcaption></figcaption><details class="image-description" open><summary>Bildbeschreibung</summary><p></p></details></figure></template>
 <template id="standalone-video-template"><div><video controls muted playsinline preload="metadata"></video><details class="image-description" open><summary>Videobeschreibung</summary><p></p></details></div></template>
@@ -272,6 +292,12 @@ body:has(#large-map[open]) { overflow: hidden; }
   </dialog>
 </template>
 <template id="project-save-state-template"><p id="project-save-state" role="status" style="margin:0;font-size:.9rem;overflow-wrap:anywhere"></p></template>
+<template id="browser-storage-action"><button type="button" data-cache-open aria-haspopup="dialog">Browser-Speicher prüfen</button></template>
+<template id="browser-storage-warning-template"><p id="browser-storage-warning" role="status" hidden><span></span> <button type="button" data-cache-open>Speicher prüfen</button></p></template>
+<template id="browser-storage-template"><dialog id="browser-storage-dialog" class="post-dialog" aria-labelledby="browser-storage-heading"><h2 id="browser-storage-heading">Browser-Speicher prüfen</h2><p>Die Bereinigung betrifft nur dieses Werkstattkonto in diesem Browser. Nicht gespeicherte Entwürfe, die vorherige Wiederherstellungskopie, Bluesky-Historien, Konten und Zugangsdaten bleiben erhalten.</p><p id="browser-storage-summary"></p><ul id="browser-storage-details"></ul><p id="browser-storage-note"></p><section aria-labelledby="browser-storage-media-heading"><h3 id="browser-storage-media-heading">Welche Medien sind gespeichert?</h3><div id="browser-storage-media"></div></section><p>Entfernt werden nur unreferenzierte ältere Mediendateien und gegebenenfalls die serverbestätigte, bereits gespeicherte Projektkopie. Neue Uploads bleiben geschützt.</p><p id="browser-storage-result" role="status"></p><div class="actions"><button id="browser-storage-clean" type="button">Sichere Altlasten bereinigen</button><button id="browser-storage-refresh" type="button">Erneut prüfen</button><form method="dialog"><button>Schließen</button></form></div></dialog></template>
+<template id="browser-storage-group"><details class="post-card"><summary></summary><p class="storage-group-reasons"></p><ul class="storage-media-list"></ul></details></template>
+<template id="browser-storage-medium"><li style="margin-bottom:1rem;overflow-wrap:anywhere"><strong class="storage-medium-name"></strong><div class="storage-medium-context"></div><small class="storage-medium-info"></small><ul class="storage-medium-reasons"></ul></li></template>
+<template id="browser-storage-row"><li></li></template>
 <template id="history-recovery-row">
   <section class="post-card">
     <h3></h3><p class="recovery-summary"></p>
@@ -298,8 +324,9 @@ body:has(#large-map[open]) { overflow: hidden; }
   <h2 id="central-title">Projekt öffnen</h2>
   <p id="central-current"></p>
   <p>Änderungen werden automatisch gespeichert. Du kannst dein Projekt auf anderen Geräten öffnen und in der Werkstatt bearbeiten.</p>
-  <label>Projekte<select id="central-list"></select></label>
-  <p><button id="central-load">Öffnen</button></p>
+  <label for="central-search">Zentrale Projekte suchen<input id="central-search" type="search" placeholder="Titel, Szenen, Veröffentlichung …"></label>
+  <div id="central-project-cards" class="central-project-grid"></div>
+  <select id="central-list" hidden aria-hidden="true"></select>
   <button id="project-empty-new" hidden>Neues Projekt anlegen</button>
   <section id="project-recovery" hidden>
     <h3>Nicht gespeicherte Änderungen</h3>
@@ -309,6 +336,8 @@ body:has(#large-map[open]) { overflow: hidden; }
     <button id="project-recovery-export">JSON sichern</button>
     <button id="central-create">Als eigenes Projekt sichern</button>
     <button id="project-use-server">Gespeicherten Stand laden</button>
+    <button id="project-import-independent" type="button">Neues JSON als neues Projekt laden</button>
+    <button type="button" data-cache-open>Browser-Speicher prüfen</button>
   </section>
   <p id="central-message" role="status"></p>
   <p><a id="central-link" hidden target="_blank" rel="noopener"></a></p>
@@ -431,7 +460,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 <div class="post-intro">
 <p id="import-summary"></p>
 <div id="central-import-options" hidden>
-  <label>Importziel<select id="project-import-mode"><option value="import">Als Projekt importieren (vorhandene Projekte erkennen)</option><option value="replace">Aktuelles Projekt ersetzen</option></select></label>
+  <label>Importziel<select id="project-import-mode"><option value="import">Neues JSON als neues Projekt laden</option><option value="recognize">Vorhandene Projekte erkennen</option><option value="replace">Aktuelles Projekt ersetzen</option></select></label>
   <p id="project-import-target"></p>
 </div>
 <div class="actions"><button id="confirm-import" class="primary" type="button">Dungeon und Historie übernehmen</button></div>
@@ -490,7 +519,30 @@ body:has(#large-map[open]) { overflow: hidden; }
 </section>
 </form>
 </dialog>
-</main><script src="./history-recovery.js"></script><script src="./project-session.js"></script><script src="./player-runtime.js"></script><script>
+</main>
+<template id="runtime-error-template"><section id="runtime-error" role="alert" hidden><strong>JavaScript-Fehler im Dungeon Lab</strong><p id="runtime-error-summary"></p><details><summary>Technische Details</summary><pre id="runtime-error-detail"></pre></details><button id="runtime-error-hide" type="button">Meldung ausblenden</button></section></template>
+<script>
+const runtimeErrorPanel=document.getElementById("runtime-error-template").content.firstElementChild.cloneNode(true);
+document.querySelector(".overview").append(runtimeErrorPanel);
+/** Zeigt einen JavaScript-Fehler samt technischen Details im Editor. Eingabe Fehler und optionales Fehlerereignis; keine Rückgabe. */
+function reportDungeonRuntimeError(error,event=null) {
+  if (event && !(event instanceof ErrorEvent)) return;
+  let reason;
+  if (error instanceof Error) reason=error;
+  else reason=new Error(String(error));
+  const summary=document.getElementById("runtime-error-summary");
+  const detail=document.getElementById("runtime-error-detail");
+  let text=reason.name+": "+reason.message;
+  if (event?.filename) text+="\nDatei: "+event.filename+" · Zeile "+event.lineno+" · Spalte "+event.colno;
+  summary.textContent=text;
+  detail.textContent=reason.stack || String(error);
+  runtimeErrorPanel.hidden=false;
+}
+window.addEventListener("error",event=>reportDungeonRuntimeError(event.error || event.message,event));
+window.addEventListener("unhandledrejection",event=>reportDungeonRuntimeError(event.reason));
+document.getElementById("runtime-error-hide").addEventListener("click",()=>{runtimeErrorPanel.hidden=true;});
+</script>
+<script src="./history-recovery.js"></script><script src="./project-session.js"></script><script src="./player-runtime.js"></script><script src="./browser-storage.js"></script><script>
 (async () => {
 "use strict";
 
@@ -731,13 +783,16 @@ $("html-export").onclick=()=>{
  }catch(e){status(e.message)}
 };
 
-function validRoomImage(image) {
-  return typeof image?.data === "string" && image.data.length <= roomImageLimit &&
-    roomImagePattern.test(image.data) && typeof image.alt === "string" && image.alt.length <= 500 &&
+/** Prüft ein Einzelbild mit optional ausgelagerten Cache-Daten. Eingabe Bild und Cache-Modus; Rückgabe bool. */
+function validRoomImage(image,allowCached=false) {
+  let validData=typeof image?.data === "string" && image.data.length <= roomImageLimit && roomImagePattern.test(image.data);
+  if (allowCached && image && image.data===undefined) validData=true;
+  return validData && typeof image.alt === "string" && image.alt.length <= 500 &&
     [image.width, image.height].every(size => Number.isInteger(size) && size > 0 && size <= 960);
 }
 
-function validate(project) {
+/** Prüft ein JSON-Projekt; nur Browserkopien dürfen ausgelagerte Einzelbilder enthalten. Eingabe Projekt und optional Cache-Modus; Rückgabe Projekt oder Fehler. */
+function validate(project,allowCached=false) {
   if (!project || project.version !== 1 || typeof project.title !== "string" ||
       !Array.isArray(project.rooms) || project.rooms.length === 0) {
     throw new Error("Erwartet wird ein Dungeon-Projekt im JSON-Format mit Version 1 und mindestens einem Raum.");
@@ -754,7 +809,7 @@ function validate(project) {
         !Array.isArray(room.exits) ||
         (room.contentWarning !== undefined && !["nudity", "sexual", "porn"].includes(room.contentWarning)) ||
         (room.artHint !== undefined && (typeof room.artHint !== "string" || room.artHint.length > 1600)) ||
-        (room.image !== undefined && !validRoomImage(room.image)) ||
+        (room.image !== undefined && !validRoomImage(room.image,allowCached)) ||
         (room.video !== undefined && !validVideo(room.video)) ||
         (room.imageMode !== undefined && !["single", "gallery", "video"].includes(room.imageMode)) ||
         (room.galleryImages !== undefined && (!Array.isArray(room.galleryImages) || room.galleryImages.length > 10 || room.galleryImages.some(image =>
@@ -786,6 +841,7 @@ function status(message) {
 
 const galleryDbName = labPrefix + "bluesky-dungeon-lab-gallery-v1";
 let galleryDbPromise;
+/** Öffnet die kontobezogene Mediendatenbank. Keine Parameter; Rückgabe Promise mit IndexedDB-Verbindung. */
 function galleryDb() {
   if (!galleryDbPromise) galleryDbPromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(galleryDbName, 1);
@@ -795,16 +851,35 @@ function galleryDb() {
   });
   return galleryDbPromise;
 }
+const browserCache=new DungeonBrowserStorage({storage:window.localStorage,prefix:labPrefix,key:storageKey,database:galleryDb,current:currentBrowserReferences});
+let browserCacheBusy=false;
+/** Liefert aktuell bearbeitete und vorbereitete Medien zur Schutzprüfung. Keine Parameter; Rückgabe Liste mit Datenwurzeln. */
+function currentBrowserReferences() {return [{value:project,source:"Aktuell geöffnetes Projekt"},{value:stagedImageBatch,source:"Vorbereiteter Bildimport"}];}
+/** Liefert alle Medien eines Raums einschließlich Einzelbild. Eingabe Raum; Rückgabe Medienliste. */
+function browserMedia(room) {
+  const media=assets(room);
+  if (room.image) media.push(room.image);
+  return media;
+}
+/** Zeigt eine verständliche Warnung bei fehlender Browserkopie. Eingabe Speicherfehler; keine Rückgabe. */
+function showBrowserCacheWarning(error) {
+  const warning=$("browser-storage-warning");
+  if (!warning) return;
+  warning.hidden=false;
+  warning.querySelector("span").textContent="Die lokale Wiederherstellungskopie ist nicht verfügbar. Das zentrale Projekt kann weiterhin geöffnet und gespeichert werden. Bei Offline-Arbeit bitte zusätzlich als JSON sichern.";
+}
 const savedClips=new WeakSet();
-async function galleryAssetPut(image) {
+/** Speichert Medienbytes, Cache-Zeitpunkt und optionale Projekt-/Raumzuordnung. Eingabe Medium und Kontext; Rückgabe Promise ohne Ergebnis. */
+async function galleryAssetPut(image,context={}) {
   if(savedClips.has(image))return;
   const db = await galleryDb();
   await new Promise((resolve, reject) => {
     const tx = db.transaction("assets", "readwrite");
-    tx.objectStore("assets").put({ assetId: image.assetId, data: image.data });
+    tx.objectStore("assets").put({assetId:image.assetId,data:image.data,cachedAt:Date.now(),title:image.title || "",artist:image.artist || "",projectTitle:context.projectTitle || "",roomTitle:context.roomTitle || ""});
     tx.oncomplete = () => {if(image.data?.startsWith("data:video/mp4;"))savedClips.add(image);resolve()}; tx.onerror = () => reject(tx.error);
   });
 }
+/** Liest die Bytes eines gespeicherten Mediums. Eingabe Medien-ID; Rückgabe Promise mit Data-URL oder undefined. */
 async function galleryAssetGet(assetId) {
   const db = await galleryDb();
   return new Promise((resolve, reject) => {
@@ -813,17 +888,40 @@ async function galleryAssetGet(assetId) {
     request.onerror = () => reject(request.error);
   });
 }
-/** Speichert Projekt und optionale Serverzuordnung nur im Browser. Promise ohne Ergebnis. */
-async function saveProjectSnapshot(snapshot, binding = null, key = storageKey) {
-  for (const room of snapshot.rooms) for (const image of assets(room)) {
-    if (image.data) await galleryAssetPut(image);
+/** Lagert ein Medium aus und liefert seine Metadaten. Eingabe Medium und Projekt-/Raumkontext; Rückgabe Promise mit Metadaten und stabiler Medien-ID. */
+async function snapshotMedium(medium,context) {
+  const {data,...metadata}=medium;
+  if (!metadata.assetId && data) {
+    if (!globalThis.crypto?.subtle) return {...medium};
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data));
+    metadata.assetId="image-"+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
   }
-  const meta=({data,...info})=>info;
-  const stored={...snapshot,rooms:snapshot.rooms.map(room=>({...room,
-    galleryImages:room.galleryImages?.map(meta), video:room.video && meta(room.video)}))};
-  delete stored.localBinding;
-  if (binding) stored.localBinding = binding;
-  localStorage.setItem(key, JSON.stringify(stored));
+  if (data) await galleryAssetPut({...medium,assetId:metadata.assetId},context);
+  return metadata;
+}
+/** Speichert Projektmetadaten und Serverzuordnung im Browser; alle Bild-/Videodaten liegen in IndexedDB. Eingabe Snapshot, optionale Bindung und Schlüssel; Rückgabe Promise ohne Ergebnis. */
+async function saveProjectSnapshot(snapshot, binding = null, key = storageKey) {
+  await browserCache.locked(async function storeSnapshot() {
+    const stored={...snapshot,rooms:[]};
+    for (const room of snapshot.rooms) {
+      const copy={...room};
+      const context={projectTitle:snapshot.title,roomTitle:room.title};
+      if (room.image) copy.image=await snapshotMedium(room.image,context);
+      if (room.video) copy.video=await snapshotMedium(room.video,context);
+      if (room.galleryImages) {
+        copy.galleryImages=[];
+        for (const image of room.galleryImages) copy.galleryImages.push(await snapshotMedium(image,context));
+      }
+      stored.rooms.push(copy);
+    }
+    delete stored.localBinding;
+    if (binding) stored.localBinding=binding;
+    localStorage.setItem(key,JSON.stringify(stored));
+    if (binding && key===storageKey) {
+      try {localStorage.setItem(storageKey+"-selection",JSON.stringify({id:binding.id,revision:binding.revision,pending:false}));}
+      catch { /* Die Wiederherstellungskopie ist bereits gespeichert. */ }
+    }
+  });
 }
 
 /** Sichert Bearbeitungen automatisch und hält eine Wiederherstellungskopie vor. Parameter optionale Statusmeldung, Rückgabe Promise. */
@@ -846,11 +944,17 @@ async function save(message = "In diesem Browser gespeichert") {
 
 async function load() {
   const saved = localStorage.getItem(storageKey);
-  if (!saved) return structuredClone(example);
+  if (!saved) {
+    if (labActor) {
+      try {central=JSON.parse(localStorage.getItem(storageKey+"-selection"));} catch { /* Ohne Auswahl wird die Projektliste verwendet. */ }
+    }
+    return structuredClone(example);
+  }
   try {
-    const loaded = validate(JSON.parse(saved));
+    const loaded = JSON.parse(saved);
+    if (!Array.isArray(loaded.rooms)) throw new Error("Projektkopie ungültig.");
     const missing = [];
-    for (const room of loaded.rooms) for (const image of assets(room)) {
+    for (const room of loaded.rooms) for (const image of browserMedia(room)) {
       if (!image.data) {
         try { image.data = await galleryAssetGet(image.assetId); }
         catch { /* Keep the editable project even if this browser cannot read one asset. */ }
@@ -858,6 +962,7 @@ async function load() {
       if(image===room.video && image.data)savedClips.add(image);
       if (!image.data) missing.push(image.title || image.assetId);
     }
+    validate(loaded,true);
     if (missing.length) status(missing.length + " Medien fehlen im Browserspeicher. Lade ein JSON-Backup mit den Mediendaten, um sie wiederherzustellen.");
     if (document.querySelector('meta[name="lab-host"]') && loaded.localBinding) {
       central = loaded.localBinding;
@@ -898,6 +1003,163 @@ async function centralRequest(action, data = {}) {
     throw error;
   }
   return result;
+}
+/** Formatiert geschätzte Browsergrößen. Eingabe Bytes; Rückgabe Größenangabe. */
+function browserSize(bytes) {return new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(bytes/1048576)+" MB";}
+/** Gruppiert und zeigt einzelne Cache-Dateien mit ihrer belegbaren Herkunft. Eingabe Medienliste; keine Rückgabe. */
+function renderBrowserMedia(media) {
+  const container=$("browser-storage-media");
+  container.replaceChildren();
+  const groups=new Map();
+  for (const medium of media) {
+    const projects=[...new Set(medium.references.map(reference=>reference.project).filter(Boolean))].sort();
+    let label=projects.join(" / ");
+    const central=medium.centralReferences || [];
+    if (!label && central.length) label="Zentrales Projekt: "+[...new Set(central.map(reference=>reference.project))].sort().join(" / ");
+    if (!label && medium.lastProject) label="Zuletzt zugeordnet: "+medium.lastProject;
+    if (!label) label="Projektzuordnung nicht mehr vorhanden";
+    if (!groups.has(label)) groups.set(label,{label,bytes:0,media:[],reasons:new Set()});
+    const group=groups.get(label);
+    group.bytes+=medium.bytes;
+    group.media.push(medium);
+    for (const reason of medium.reasons) group.reasons.add(reason);
+  }
+  for (const group of [...groups.values()].sort(compareStorageGroups)) {
+    const section=$("browser-storage-group").content.firstElementChild.cloneNode(true);
+    let count=group.media.length+" Dateien";
+    if (group.media.length===1) count="1 Datei";
+    section.querySelector("summary").textContent=group.label+" · "+count+" · ca. "+browserSize(group.bytes);
+    section.querySelector(".storage-group-reasons").textContent=[...group.reasons].join(" · ");
+    const list=section.querySelector(".storage-media-list");
+    for (const medium of group.media) {
+      const row=$("browser-storage-medium").content.firstElementChild.cloneNode(true);
+      const central=medium.centralReferences || [];
+      const names=[...new Set(medium.references.concat(central).map(reference=>reference.name).filter(Boolean))];
+      let name=names.join(" / ");
+      if (!name) {
+        name=medium.name;
+        if (medium.artist) {
+          if (name) name+=" — ";
+          name+=medium.artist;
+        }
+      }
+      if (!name) name=medium.kind;
+      row.querySelector(".storage-medium-name").textContent=name;
+      const rooms=[...new Set(medium.references.concat(central).map(reference=>reference.room).filter(Boolean))];
+      let location=rooms.join(" / ");
+      if (!location && medium.lastRoom) location="Zuletzt im Raum: "+medium.lastRoom;
+      if (!location) location="Raum nicht mehr bestimmbar";
+      row.querySelector(".storage-medium-context").textContent=location;
+      row.querySelector(".storage-medium-info").textContent=medium.kind+" · ca. "+browserSize(medium.bytes)+" · ID: "+medium.id;
+      for (const reason of medium.reasons) {
+        const entry=$("browser-storage-row").content.firstElementChild.cloneNode(true);
+        entry.textContent=reason;
+        row.querySelector(".storage-medium-reasons").append(entry);
+      }
+      if (central.length) {
+        const entry=$("browser-storage-row").content.firstElementChild.cloneNode(true);
+        entry.textContent="Zentrale Zuordnung über die Medien-ID; kein zusätzlicher lokaler Schutzgrund";
+        row.querySelector(".storage-medium-reasons").append(entry);
+      }
+      list.append(row);
+    }
+    container.append(section);
+  }
+  if (!media.length) {
+    const empty=$("browser-storage-row").content.firstElementChild.cloneNode(true);
+    empty.textContent="Keine lokal gespeicherten Mediendateien gefunden.";
+    const list=document.createElement("ul");
+    list.append(empty);
+    container.append(list);
+  }
+}
+/** Sortiert Speichergruppen nach ihrem angezeigten Namen. Eingabe zwei Gruppen; Rückgabe Vergleichszahl. */
+function compareStorageGroups(first,second) {return first.label.localeCompare(second.label,"de");}
+/** Ergänzt reine Zuordnungshinweise aus dem Serverindex ohne Schutzregeln zu ändern. Keine Parameter; Rückgabe Promise mit Speicherbericht. */
+async function browserStorageReport() {
+  const report=await browserCache.inspect();
+  if (!labActor) return report;
+  try {
+    const index=await centralRequest("media-index");
+    const byId=new Map();
+    for (const entry of index.media) {
+      if (!byId.has(entry.assetId)) byId.set(entry.assetId,[]);
+      byId.get(entry.assetId).push(entry);
+    }
+    for (const medium of report.media) medium.centralReferences=byId.get(medium.id) || [];
+  } catch {report.centralUnavailable=true;}
+  return report;
+}
+/** Zeigt eine reine Speicheranalyse an. Eingabe Bericht; keine Rückgabe. */
+function renderBrowserStorage(report) {
+  $("browser-storage-summary").textContent="Lokale Projektdaten, Historien und Einstellungen: ca. "+browserSize(report.ownBytes)+". Medien: ca. "+browserSize(report.mediaBytes)+".";
+  const list=$("browser-storage-details");
+  list.replaceChildren();
+  for (const text of [report.mediaCount+" gespeicherte Mediendateien",report.referencedCount+" Dateien durch konkrete Projekt-, Kopie- oder Historienreferenzen geschützt",report.recentCount+" Dateien ohne Referenz, vorübergehend als neuer Upload geschützt",report.orphanCount+" ältere, nicht referenzierte Medien (ca. "+browserSize(report.orphanBytes)+")","Andere Konten und sonstige Websitedaten: ca. "+browserSize(report.otherBytes)+" (geschützt)"]) {
+    const row=$("browser-storage-row").content.firstElementChild.cloneNode(true);
+    row.textContent=text;
+    list.append(row);
+  }
+  $("browser-storage-note").textContent="Größen sind Schätzungen. Die vorherige Wiederherstellungskopie und alle noch referenzierten Medien bleiben geschützt.";
+  if (!report.safe) $("browser-storage-note").textContent="Mindestens ein lokaler Datensatz ist nicht lesbar. Mediendateien werden deshalb vorsichtshalber nicht gelöscht.";
+  if (report.centralUnavailable) $("browser-storage-note").textContent+=" Der zentrale Medienabgleich ist momentan nicht verfügbar.";
+  renderBrowserMedia(report.media);
+}
+/** Öffnet die kontobezogene Speicherprüfung ohne Daten zu löschen. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function openBrowserStorage() {
+  if (browserCacheBusy) return;
+  if (!$("browser-storage-dialog").open) $("browser-storage-dialog").showModal();
+  browserCacheBusy=true;
+  $("browser-storage-clean").disabled=true;
+  $("browser-storage-result").textContent="Browser-Speicher wird geprüft …";
+  try {
+    if (projectSession) await projectSession.localQueue.catch(ignoreProjectSaveError);
+    renderBrowserStorage(await browserStorageReport());
+    $("browser-storage-result").textContent="Die Prüfung hat nichts gelöscht.";
+  } catch(error) {$("browser-storage-result").textContent="Speicherprüfung nicht verfügbar: "+error.message;}
+  finally {browserCacheBusy=false;$("browser-storage-clean").disabled=false;}
+}
+/** Bereinigt sichere Altlasten nach erneuter Referenzprüfung. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function cleanupBrowserStorage() {
+  if (browserCacheBusy) return;
+  if (projectSwitchBusy || dungeonBusy()) {
+    $("browser-storage-result").textContent="Bitte die laufende Projekt- oder Bluesky-Aktion zuerst beenden.";
+    return;
+  }
+  browserCacheBusy=true;
+  projectSwitchBusy=true;
+  lockProjectInputs(true);
+  $("browser-storage-clean").disabled=true;
+  try {
+    if (projectSession?.running) await projectSession.running.catch(ignoreProjectSaveError);
+    if (projectSession) await projectSession.localQueue.catch(ignoreProjectSaveError);
+    let confirmedCopy=null;
+    const raw=localStorage.getItem(storageKey);
+    if (labActor && raw && !projectSession.pending && !projectSession.blocked) {
+      try {
+        const copy=JSON.parse(raw);
+        if (copy.localBinding?.pending===false) {
+          const server=await centralRequest("version",{id:copy.localBinding.id});
+          if (server.revision>=copy.localBinding.revision) confirmedCopy=raw;
+        }
+      } catch { /* Nicht eindeutig bestätigte Kopien bleiben erhalten. */ }
+    }
+    const result=await browserCache.cleanup(confirmedCopy);
+    if (central && projectSession) {
+      try {
+        await projectSession.backup(structuredClone(project),{...central,pending:projectSession.pending});
+        $("browser-storage-warning").hidden=true;
+      } catch(error) {showBrowserCacheWarning(error);}
+    }
+    renderBrowserStorage(await browserStorageReport());
+    $("browser-storage-result").textContent=result.removedCount+" verwaiste Mediendateien bereinigt. Nicht gespeicherte Änderungen und geschützte Kopien bleiben erhalten.";
+  } catch(error) {$("browser-storage-result").textContent="Bereinigung nicht abgeschlossen: "+error.message;}
+  finally {
+    browserCacheBusy=false;
+    projectSwitchBusy=false;
+    $("browser-storage-clean").disabled=false;
+    lockProjectInputs(!projectSession?.binding);
+  }
 }
 /** Aktualisiert Link und Bestätigung für die ausgewählte öffentliche Fassung. Keine Parameter oder Rückgabe. */
 function selectPublicRelease() {
@@ -967,25 +1229,99 @@ async function confirmReleaseWithdrawal() {
 /** Aktualisiert Liste und aktive Revision. Keine Parameter, Promise ohne Ergebnis. */
 async function refreshCentral() {
   const list = $("central-list");
-  const result = await centralRequest("list");
+  const [result,releases]=await Promise.all([centralRequest("list"),centralRequest("releases")]);
+  releaseEntries=releases.releases;
+  const byId=new Map(releaseEntries.map(entry=>[entry.id,entry]));
   $("central-current").textContent="";
   if (central) $("central-current").textContent="Geöffnet · "+project.title;
   list.replaceChildren();
+  const cards=$("central-project-cards");
+  cards.replaceChildren();
   for (const item of result.projects) {
     const option = $("central-option").content.firstElementChild.cloneNode(true);
     option.value = item.id;
     option.textContent = item.title + " · " + item.scenes + " Szenen · " + item.id.slice(-6);
     if (central && central.id === item.id) option.selected = true;
     list.append(option);
+    const card=$("central-project-card").content.firstElementChild.cloneNode(true);
+    card.dataset.projectId=item.id;
+    if (central && central.id===item.id) card.classList.add("is-open");
+    card.querySelector("h3").textContent=item.title;
+    card.querySelector("[data-project-date]").innerHTML="<strong>Erstellt</strong> "+formatProjectDate(item.createdAt)+"<br><strong>Zuletzt geändert</strong> "+formatProjectDate(item.updatedAt);
+    card.querySelector("[data-project-revision]").innerHTML="<strong>Versionsstand</strong> Revision "+item.revision;
+    card.querySelector("[data-project-scenes]").innerHTML="<strong>Umfang</strong> "+item.scenes+" Szenen";
+    const release=byId.get(item.id);
+    const html=card.querySelector("[data-project-html]");
+    const htmlLink=card.querySelector("[data-project-html-link]");
+    html.innerHTML="<strong>HTML-Spiel</strong> Nicht veröffentlicht";
+    if (release) {
+      html.innerHTML="<strong>HTML-Spiel</strong> Veröffentlicht · "+formatProjectDate(release.publishedAt);
+      htmlLink.href=release.url;
+      htmlLink.textContent="Öffentliche Spielversion öffnen";
+      htmlLink.hidden=false;
+    }
+    const bsky=card.querySelector("[data-project-bsky]");
+    const bskyLink=card.querySelector("[data-project-bsky-link]");
+    if (item.bluesky.latest) {
+      bsky.innerHTML="<strong>Bluesky</strong> "+item.bluesky.count+" veröffentlichte Posts · zuletzt "+formatProjectDate(item.bluesky.latest.createdAt);
+      bskyLink.href="https://bsky.app/profile/"+encodeURIComponent(item.bluesky.latest.account)+"/post/"+encodeURIComponent(item.bluesky.latest.key);
+      bskyLink.textContent="Letzten Bluesky-Post öffnen";
+      bskyLink.hidden=false;
+    } else if (item.bluesky.planned) bsky.innerHTML="<strong>Bluesky</strong> Keine belegte Veröffentlichung · "+item.bluesky.planned+" geplante Posts";
+    else bsky.innerHTML="<strong>Bluesky</strong> Keine gespeicherte Historie";
+    const recovery=card.querySelector("[data-project-recovery]");
+    if (item.recoveryOf) {
+      recovery.hidden=false;
+      recovery.textContent="Wiederherstellungsprojekt · Ursprung: "+(item.recoveryOf.originalTitle || "Unbekannter Titel");
+    }
+    const open=card.querySelector("[data-project-open]");
+    open.id="central-load";
+    open.dataset.projectId=item.id;
+    cards.append(card);
+  }
+  filterCentralProjects();
+}
+
+/** Lädt nur IDs und Titel für den automatischen Start ohne die zusätzliche Veröffentlichungsübersicht. Keine Parameter; Rückgabe Promise mit Projekten. */
+async function refreshProjectOptions() {
+  const result=await centralRequest("list");
+  const list=$("central-list");
+  list.replaceChildren();
+  for (const item of result.projects) {
+    const option=$("central-option").content.firstElementChild.cloneNode(true);
+    option.value=item.id;
+    option.textContent=item.title+" · "+item.scenes+" Szenen · "+item.id.slice(-6);
+    if (central && central.id===item.id) option.selected=true;
+    list.append(option);
+  }
+  return result.projects;
+}
+
+/** Formatiert einen ISO-Zeitpunkt in lokaler deutscher Darstellung. Eingabe Zeitstempel oder null; Rückgabe Text. */
+function formatProjectDate(value) {
+  if (typeof value!=="string" || !value) return "nicht erfasst";
+  const date=new Date(value);
+  if (Number.isNaN(date.getTime())) return "nicht erfasst";
+  return new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Zurich"}).format(date);
+}
+
+/** Filtert Projektkarten nach Titel, Szenen, Wiederherstellungsherkunft oder Kennzeichnungen. Keine Parameter; keine Rückgabe. */
+function filterCentralProjects() {
+  const query=$("central-search").value.trim().toLocaleLowerCase("de");
+  for (const card of $("central-project-cards").children) {
+    card.hidden=!card.textContent.toLocaleLowerCase("de").includes(query);
   }
 }
 
 /** Zeigt den Speicherzustand des aktuellen Projekts an. Parameter Sitzung, keine Rückgabe. */
 function showProjectSaveState(session) {
   central=session.binding;
+  if (central) $("central-current").textContent="Geöffnet · "+project.title;
+  else $("central-current").textContent="Kein Projekt geöffnet";
   const output=$("project-save-state");
   output.dataset.state="empty";
   $("central-recovery").hidden=!session.pending && !session.blocked;
+  $("central-close").disabled=!central || labActor?.role==="reader";
   if (session.blocked) {output.textContent="Nicht gespeichert · "+session.blocked.message;output.dataset.state="error";}
   else if (session.running) {output.textContent="Wird gespeichert …";output.dataset.state="saving";}
   else if (session.pending) {output.textContent="Änderungen werden gespeichert …";output.dataset.state="pending";}
@@ -998,6 +1334,7 @@ function showProjectSaveState(session) {
 }
 /** Öffnet den Wiederherstellungsbereich. Parameter optionale Meldung, keine Rückgabe. */
 function showProjectRecovery(message = "") {
+  centralDialog.classList.remove("project-browser");
   $("project-recovery").hidden=false;
   $("central-title").textContent="Änderungen prüfen";
   $("project-recovery-note").textContent=message || projectSession?.blocked?.message || "In diesem Browser liegen noch nicht gespeicherte Änderungen vor.";
@@ -1009,12 +1346,14 @@ async function useServerProject(loaded) {
   await projectSession.localQueue.catch(ignoreProjectSaveError);
   for (const history of loaded.project.publicationHistories ?? []) {
     const checked=readImportedHistory(history);
-    mergePublicationHistory(checked.publications,null,checked.account);
+    try {mergePublicationHistory(checked.publications,null,checked.account);}
+    catch(error) {showBrowserCacheWarning(error);}
   }
   const binding={id:loaded.id,revision:loaded.revision,pending:false};
-  await importDungeonBackup(validate(loaded.project),readImportedHistory(),binding);
+  await importDungeonBackup(validate(loaded.project),readImportedHistory(),binding,true);
   central=binding;
   projectSession.attach(binding);
+  try {localStorage.setItem(storageKey+"-selection",JSON.stringify(binding));} catch { /* Zentrales Öffnen bleibt bei voller Browserablage möglich. */ }
   $("project-recovery").hidden=true;
 }
 /** Sichert alle ausstehenden Änderungen vor einem Projektwechsel. Keine Parameter, Rückgabe Promise. */
@@ -1090,6 +1429,7 @@ async function centralAction(event) {
   if (action==="central-recovery") {showProjectRecovery();return;}
   if (action==="central-open") {
     $("central-title").textContent="Projekt öffnen";
+    centralDialog.classList.add("project-browser");
     message.textContent="";
     if (!centralDialog.open) centralDialog.showModal();
     try {await refreshCentral();}
@@ -1101,7 +1441,7 @@ async function centralAction(event) {
   try {
     if (action==="central-load") {
       await flushProjectChanges();
-      const id=$("central-list").value;
+      const id=event.currentTarget.dataset.projectId || $("central-list").value;
       if (!id) throw new Error("Bitte ein Projekt auswählen.");
       await useServerProject(await centralRequest("read",{id}));
       message.textContent="Projekt geöffnet.";
@@ -1154,6 +1494,63 @@ async function centralAction(event) {
     lockProjectInputs(!projectSession.binding);
   }
 }
+
+/** Öffnet die bewusste Schließen-Bestätigung mit den Folgen für Browserkopie und Medien. Keine Parameter; keine Rückgabe. */
+function openProjectCloseDialog() {
+  if (!central || projectSwitchBusy || labActor?.role==="reader") return;
+  $("project-close-summary").textContent="„"+project.title+"“ mit "+project.rooms.length+" Szenen wird aus diesem Browser geschlossen.";
+  $("project-close-recovery").textContent="Abweichende oder noch nicht gespeicherte Änderungen werden vor dem Schließen als eigenes zentrales Wiederherstellungsprojekt gesichert.";
+  $("project-close-status").textContent="";
+  $("project-close-confirm").disabled=false;
+  $("project-close-dialog").showModal();
+}
+
+/** Sichert nötigenfalls den offenen Browserstand zentral und entfernt dann seine lokale Kopie und exklusiven Medien. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
+async function closeCurrentProject() {
+  if (!central || projectSwitchBusy || labActor?.role==="reader") return;
+  const source={...central};
+  const snapshot=structuredClone(project);
+  projectSwitchBusy=true;
+  lockProjectInputs(true);
+  $("project-close-confirm").disabled=true;
+  $("project-close-status").textContent="Speicherstand wird geprüft …";
+  try {
+    try {await projectSession.flush();}
+    catch { /* Konflikt oder vorübergehender Fehler wird als Wiederherstellungsprojekt gesichert. */ }
+    await projectSession.pause();
+    let recovery=null;
+    if (projectSession.pending || projectSession.blocked) {
+      const saved=await centralRequest("recover-browser",{sourceId:source.id,project:snapshot});
+      recovery=saved.recovery;
+    }
+    const removed=await browserCache.closeProject(snapshot,source);
+    projectSession.attach(null);
+    detachCentral();
+    project=emptyProjectDraft();
+    selected=project.start;
+    deletedRoom=undefined;
+    route=[project.start];
+    setPreview(false);
+    renderEditor();
+    renderGame(false);
+    fitMap();
+    $("project-close-dialog").close();
+    let message="Projekt geschlossen. Die Browserkopie und "+removed.removedCount+" nur hier verwendete Mediendateien wurden entfernt.";
+    if (!removed.safe) message+=" Einige Medien blieben vorsorglich erhalten, weil ihre übrigen Referenzen nicht vollständig lesbar waren.";
+    if (recovery) message+=" Abweichende Änderungen sind zentral als „"+recovery.title+"“ gesichert.";
+    status(message);
+    $("central-title").textContent="Projekt öffnen";
+    $("central-current").textContent="Kein Projekt geöffnet";
+  } catch(error) {
+    if (projectSession.paused) projectSession.resume();
+    $("project-close-status").textContent="Projekt bleibt geöffnet. "+error.message;
+  } finally {
+    projectSwitchBusy=false;
+    $("project-close-confirm").disabled=false;
+    lockProjectInputs(!projectSession.binding);
+  }
+}
+
 /** Sperrt Eingaben während eines Projektwechsels. Parameter Sperrstatus, keine Rückgabe. */
 function lockProjectInputs(locked) {
   for (const selector of ["#editor",".overview","#dungeon-art-settings"]) {
@@ -1187,13 +1584,18 @@ async function discardToServerProject() {
 /** Verhindert unbehandelte bereits angezeigte Speicherfehler. Parameter Fehler, keine Rückgabe. */
 function ignoreProjectSaveError(error) {}
 if (labActor) {
+  document.body.append($("browser-storage-template").content.cloneNode(true));
+  document.querySelector("header").append($("browser-storage-warning-template").content.cloneNode(true));
   document.body.append($("project-delete-template").content.cloneNode(true));
+  document.body.append($("project-close-template").content.cloneNode(true));
   document.body.append($("release-management-template").content.cloneNode(true));
   projectMenu.querySelector(".project-menu-items").prepend($("central-actions").content.cloneNode(true));
   publishMenu.querySelector(".project-menu-items").prepend($("central-publication-actions").content.cloneNode(true));
   accountMenu.querySelector(".project-menu-items").append($("lab-account-actions").content.cloneNode(true));
+  accountMenu.querySelector(".project-menu-items").append($("browser-storage-action").content.cloneNode(true));
   document.querySelector("header").append($("project-save-state-template").content.cloneNode(true));
   $("manage-dungeon").hidden=true;
+  $("central-close").disabled=true;
   $("import").textContent="JSON importieren";
   $("export").textContent="JSON exportieren";
   projectSession=new DungeonProjectSession({
@@ -1202,14 +1604,17 @@ if (labActor) {
     /** Speichert einen Snapshot mit erwarteter Revision. Parameter Bindung und Projekt, Rückgabe Promise mit neuer Revision. */
     write(binding,snapshot) {return centralRequest("save",{...binding,project:validate(snapshot)});},
     /** Sichert einen Snapshot zur Wiederherstellung. Parameter Projekt und Bindung, Rückgabe Promise. */
-    backup(snapshot,binding) {return saveProjectSnapshot(snapshot,binding);},
+    async backup(snapshot,binding) {
+      try {await saveProjectSnapshot(snapshot,binding);$("browser-storage-warning").hidden=true;}
+      catch(error) {showBrowserCacheWarning(error);throw error;}
+    },
     changed:showProjectSaveState
   });
   lockProjectInputs(true);
   projectSwitchBusy=true;
   $("project-save-state").textContent="Projekt wird geöffnet …";
   $("project-save-state").dataset.state="loading";
-  for (const id of ["import","central-open","central-new","central-save","central-publish","central-delete"]) $(id).disabled=true;
+  for (const id of ["import","central-open","central-new","central-save","central-publish","central-delete","central-close"]) $(id).disabled=true;
   $("lab-account").textContent = "Mein Konto · " + labActor.name;
   window.addEventListener("pageshow",restoreLabPage);
   $("lab-logout").form.elements.csrf.value = labActor.csrf;
@@ -1219,12 +1624,21 @@ if (labActor) {
     $("import").hidden=true;
     $("recover-history").hidden = true;
     for (const name of ["publish","save","create","new","delete"]) $("central-"+name).hidden = true;
+    $("central-close").hidden=true;
   }
-  for (const name of ["open","new","publish","load","create","save","recovery","delete"]) {
+  for (const name of ["open","new","publish","create","save","recovery","delete"]) {
     $("central-"+name).addEventListener("click",centralAction);
   }
+  $("central-close").addEventListener("click",openProjectCloseDialog);
+  $("project-close-confirm").addEventListener("click",closeCurrentProject);
+  $("central-search").addEventListener("input",filterCentralProjects);
+  $("central-project-cards").addEventListener("click",event=>{
+    const button=event.target.closest("[data-project-open]");
+    if (button) centralAction({currentTarget:button});
+  });
   $("project-retry").addEventListener("click",retryProjectSave);
   $("project-use-server").addEventListener("click",discardToServerProject);
+  $("project-import-independent").addEventListener("click",chooseIndependentImport);
   $("project-recovery-export").addEventListener("click",openJsonExport);
   $("project-recovery-download").hidden=!localStorage.getItem(storageKey+"-recovery");
   $("project-recovery-download").addEventListener("click",downloadProjectRecovery);
@@ -1236,6 +1650,9 @@ if (labActor) {
   $("release-list").addEventListener("change",selectPublicRelease);
   $("release-ack").addEventListener("change",acknowledgeReleaseWithdrawal);
   $("release-withdraw").addEventListener("click",confirmReleaseWithdrawal);
+  for (const button of document.querySelectorAll("[data-cache-open]")) button.addEventListener("click",openBrowserStorage);
+  $("browser-storage-refresh").addEventListener("click",openBrowserStorage);
+  $("browser-storage-clean").addEventListener("click",cleanupBrowserStorage);
   window.addEventListener("beforeunload",protectProjectChanges);
   window.addEventListener("focus",syncProjectFromServer);
   window.addEventListener("online",retryConnectedProject);
@@ -1246,7 +1663,7 @@ async function downloadProjectRecovery() {
     const snapshot=JSON.parse(localStorage.getItem(storageKey+"-recovery"));
     if (!snapshot) throw new Error("Keine Wiederherstellungskopie vorhanden.");
     delete snapshot.localBinding;
-    for (const room of snapshot.rooms) for (const medium of assets(room)) {
+    for (const room of snapshot.rooms) for (const medium of browserMedia(room)) {
       if (!medium.data) medium.data=await galleryAssetGet(medium.assetId);
       if (!medium.data) throw new Error("Ein Medium fehlt in der Wiederherstellungskopie.");
     }
@@ -1299,7 +1716,8 @@ async function initializeTigerProject() {
   const restored=central;
   let hadLocal=localStorage.getItem(storageKey)!==null;
   try {
-    await refreshCentral();
+    $("project-save-state").textContent="Projektliste wird geladen …";
+    await refreshProjectOptions();
     $("project-empty-new").hidden=!!$("central-list").value || labActor.role==="reader";
     let id=restored?.id;
     if (id && !Array.from($("central-list").options).some(option=>option.value===id)) {
@@ -1337,6 +1755,7 @@ async function initializeTigerProject() {
       }
       return;
     }
+    $("project-save-state").textContent="Projekt wird von Tiger geladen …";
     const loaded=await centralRequest("read",{id});
     const differs=JSON.stringify(recordFingerprint(project))!==JSON.stringify(recordFingerprint(loaded.project));
     const needsRecovery=hadLocal && labActor.role!=="reader" && (restored?.pending===true || (!restored && differs)
@@ -1353,7 +1772,10 @@ async function initializeTigerProject() {
       }
       projectSession.notify();
       showProjectRecovery();
-    } else await useServerProject(loaded);
+    } else {
+      $("project-save-state").textContent="Projektmedien werden im Browser vorbereitet …";
+      await useServerProject(loaded);
+    }
   } catch(error) {
     let binding=null;
     if (restored) binding={id:restored.id,revision:restored.revision};
@@ -4681,13 +5103,23 @@ $("copy-json").addEventListener("click", async () => {
 });
 let pendingImport;
 
+/** Öffnet den Dateiimport direkt aus einem ungelösten Projektkonflikt. Keine Parameter oder Rückgabe. */
+function chooseIndependentImport() {
+  centralDialog.close();
+  $("file").click();
+}
+
 /** Beschreibt die gewählte Importart mit festgehaltenem Ziel und Szenenzahlen. Keine Parameter oder Rückgabe. */
 function updateProjectImportMode() {
   if (!pendingImport || !labActor) return;
   const {incoming,target}=pendingImport;
   const replacing=$("project-import-mode").value==="replace";
-  $("confirm-import").textContent="Projekt importieren";
-  $("project-import-target").textContent="Vorhandene identische Projekte werden erkannt. Abweichende Entwürfe werden nicht automatisch überschrieben.";
+  $("confirm-import").textContent="Als neues Projekt laden";
+  $("project-import-target").textContent="Die Datei wird als eigenes neues Projekt angelegt. Der alte Versionskonflikt muss nicht aufgelöst werden. Ein abweichender Browserstand wird zuvor zentral als Wiederherstellungsprojekt gesichert.";
+  if ($("project-import-mode").value==="recognize") {
+    $("confirm-import").textContent="Vorhandene Projekte erkennen";
+    $("project-import-target").textContent="Identische Projekte werden wiedererkannt; abweichende Entwürfe werden nicht überschrieben. Ein abweichender bisheriger Browserstand wird zuvor zentral als Wiederherstellungsprojekt gesichert.";
+  }
   if (replacing && target) {
     $("project-import-target").textContent="„"+target.title+"“ mit "+target.scenes+" Szenen wird durch „"+incoming.title+"“ mit "+incoming.rooms.length+" Szenen ersetzt. Titel, Start, Szenen, Ausgänge und Medien werden aus der Datei übernommen. Der bisherige Stand wird gesichert; bekannte Bluesky-Historien und veröffentlichte Spiele bleiben erhalten.";
     $("confirm-import").textContent="Aktuelles Projekt ersetzen";
@@ -4726,23 +5158,26 @@ async function recoverEmbeddedPublicationHistory() {
   }
 }
 
-/** Übernimmt Projekt, Historie und optionale Serverzuordnung. Promise mit Zahl ergänzter Veröffentlichungen. */
-async function importDungeonBackup(incoming, history, binding = null) {
+/** Übernimmt Projekt und Historie. Eingabe Projekt, Historie, optionale Serverzuordnung und optionale Browserkopie; Rückgabe Promise mit Zahl ergänzter Veröffentlichungen. */
+async function importDungeonBackup(incoming, history, binding = null, cacheOptional = false) {
   if (publishingStory || deletingStory) throw new Error("Warte, bis die laufende Bluesky-Aktion beendet ist.");
   const archiveKey = accountStorageKeyForDid("bluesky-dungeon-lab-publication-archive-v1", history.account);
   const oldArchive = history.publications.length ? localStorage.getItem(archiveKey) : null;
   const added = mergePublicationHistory(history.publications, oldArchive, history.account);
+  for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
+    if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
+  }
   try {
-    for (const room of incoming.rooms) for (const image of room.galleryImages ?? []) {
-      if (!image.data) throw new Error("Eine Galerie enthält ein Bild ohne Bilddaten.");
-    }
     await saveProjectSnapshot(incoming,binding);
   } catch (error) {
-    if (added) {
-      if (oldArchive === null) localStorage.removeItem(archiveKey);
-      else localStorage.setItem(archiveKey, oldArchive);
+    if (cacheOptional) showBrowserCacheWarning(error);
+    else {
+      if (added) {
+        if (oldArchive === null) localStorage.removeItem(archiveKey);
+        else localStorage.setItem(archiveKey, oldArchive);
+      }
+      throw error;
     }
-    throw error;
   }
   detachCentral();
   project = incoming;
@@ -4758,6 +5193,7 @@ $("file").addEventListener("change", async () => {
   const file = $("file").files[0];
   $("file").value = "";
   if (!file) return;
+  if (projectSwitchBusy) {status("Bitte den laufenden Projektwechsel zuerst abschließen.");return;}
   try {
     const { publicationHistory, ...story } = JSON.parse(await file.text());
     const incoming = validate(story);
@@ -4773,7 +5209,6 @@ $("file").addEventListener("change", async () => {
     }
     let target=null;
     if (labActor) {
-      await flushProjectChanges();
       if (central) target={id:central.id,revision:central.revision,title:project.title,scenes:project.rooms.length};
     }
     pendingImport = { incoming, history, target };
@@ -4803,28 +5238,66 @@ $("file").addEventListener("change", async () => {
 /** Importiert die geprüfte JSON-Datei oder ersetzt ausdrücklich das festgehaltene Zielprojekt. Keine Parameter; Rückgabe Promise ohne Ergebnis. */
 async function confirmProjectImport() {
   if (!pendingImport || projectSwitchBusy) return;
+  const request=pendingImport;
   projectSwitchBusy=true;
   $("confirm-import").disabled=true;
+  $("project-import-mode").disabled=true;
+  $("import-dialog").querySelector('form[method="dialog"] button').disabled=true;
   if (labActor) lockProjectInputs(true);
   try {
-    const { incoming, history, target } = pendingImport;
+    const { incoming, history, target } = request;
     let added=0;
     let replacing=false;
     if (labActor) {
-      await flushProjectChanges();
       let saved;
       replacing=$("project-import-mode").value==="replace";
       if (replacing) {
+        await flushProjectChanges();
         if (!target || central?.id!==target.id || central.revision!==target.revision) throw new Error("Der Projektstand hat sich geändert. Bitte den Import schließen und erneut öffnen.");
         await keepProjectRecovery();
         saved=await centralRequest("replace",{id:target.id,revision:target.revision,project:incoming});
-      } else saved=await centralRequest("import",{project:incoming});
-      await useServerProject(await centralRequest("read",{id:saved.id}));
+      } else {
+        await projectSession.pause();
+        $("import-status").textContent="Bisherigen Browserstand vergleichen und gegebenenfalls zentral als Wiederherstellungsprojekt sichern …";
+        if (!request.preservationComplete) {
+          if (central || projectSession.pending || projectSession.blocked) {
+            let sourceId=null;
+            if (central) sourceId=central.id;
+            const preserved=await centralRequest("recover-browser",{sourceId,project:structuredClone(project)});
+            request.recovery=preserved.recovery;
+          }
+          request.preservationComplete=true;
+        }
+        const mode=$("project-import-mode").value;
+        if (request.saved && request.savedMode===mode) saved=request.saved;
+        else {
+          let action="import-new";
+          if ($("project-import-mode").value==="recognize") action="import";
+          $("import-status").textContent="JSON wird unabhängig vom bisherigen Projekt importiert …";
+          saved=await centralRequest(action,{project:incoming});
+          request.saved=saved;
+          request.savedMode=mode;
+        }
+      }
+      const loaded=await centralRequest("read",{id:saved.id});
+      validate(loaded.project);
+      if (!replacing && request.preservationComplete) {
+        // Der bisherige Browserstand ist jetzt zentral gesichert oder dort bereits identisch vorhanden.
+        // Die frühere manuelle Wiederherstellungskopie bleibt unangetastet.
+        try {localStorage.removeItem(storageKey);} catch { /* Eine gesperrte Browserablage verhindert das Öffnen nicht. */ }
+      }
+      const recovery=request.recovery;
+      await useServerProject(loaded);
+      if (recovery) $("import-status").textContent="Bisheriger Browserstand gesichert als „"+recovery.title+"“.";
     } else added = await importDungeonBackup(incoming, history);
+    const recovery=request.recovery;
     $("import-dialog").close();
+    if (centralDialog.open) centralDialog.close();
     const sameAccount = history.account === publicationAccount.did;
     let message="Projekt importiert.";
     if (replacing) message="Projekt ersetzt. Der vorherige Stand ist gesichert. Veröffentlichte Spiele bleiben unverändert.";
+    else if (labActor && $("project-import-mode").value==="import") message="JSON als eigenes neues Projekt geladen.";
+    if (recovery) message+=" Der bisherige Browserstand liegt unter Projekt → Projekt öffnen als „"+recovery.title+"“.";
     if (history.publications.length) {
       message+=" Veröffentlichungshistorie übernommen.";
       if (!sameAccount) message+=" Wähle zum Verwalten das ursprüngliche Konto unter „Bluesky-Konto“.";
@@ -4838,13 +5311,20 @@ async function confirmProjectImport() {
     }
   } catch (error) {
     $("import-status").textContent = "Import fehlgeschlagen. " + error.message;
+    if (request.recovery) $("import-status").textContent+=" Der bisherige Browserstand ist bereits zentral als „"+request.recovery.title+"“ gesichert und bleibt geöffnet.";
   } finally {
+    if (labActor) projectSession.resume();
     projectSwitchBusy=false;
     $("confirm-import").disabled=false;
+    $("project-import-mode").disabled=false;
+    $("import-dialog").querySelector('form[method="dialog"] button').disabled=false;
     if (labActor) lockProjectInputs(!projectSession.binding);
   }
 }
 $("confirm-import").addEventListener("click",confirmProjectImport);
+/** Verhindert einen Dialogabbruch während der laufenden zentralen Sicherung. Eingabe Abbruchereignis; keine Rückgabe. */
+function protectImportOperation(event) {if (projectSwitchBusy) event.preventDefault();}
+$("import-dialog").addEventListener("cancel",protectImportOperation);
 $("import-dialog").addEventListener("close", () => { pendingImport = undefined; });
 
 await recoverEmbeddedPublicationHistory();
@@ -4888,5 +5368,5 @@ if (labActor) {
   await initializeTigerProject();
   setInterval(syncProjectFromServer,30000);
 }
-})();
+})().catch(error=>reportDungeonRuntimeError(error));
 </script></body></html>

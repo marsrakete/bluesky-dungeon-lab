@@ -8,6 +8,7 @@ require __DIR__.'/users.php';
 require __DIR__.'/accounts.php';
 require __DIR__.'/project-lifecycle.php';
 require __DIR__.'/releases.php';
+require __DIR__.'/recovery.php';
 require __DIR__.'/mcp.php';
 
 /** Sendet JSON mit optionalem HTTP-Status und beendet die Anfrage. */
@@ -82,7 +83,7 @@ try {
         echo str_replace('https://marsrakete.github.io/bluesky-dungeon-lab/',$config['origin'].'/',$html);
         exit;
     }
-    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/player-runtime.js'=>'text/javascript','/bluesky-dungeon-lab.schema.json'=>'application/json'];
+    $types = ['/project-session.js'=>'text/javascript','/history-recovery.js'=>'text/javascript','/player-runtime.js'=>'text/javascript','/browser-storage.js'=>'text/javascript','/bluesky-dungeon-lab.schema.json'=>'application/json'];
     if (isset($types[$path])) {
         header('Content-Type: '.$types[$path]);
         readfile($root.$path);
@@ -94,6 +95,7 @@ try {
     $a = requestBody();
     $action = $a['action'] ?? '';
     if ($action === 'list') respond(['projects'=>projects($db)]);
+    if ($action === 'media-index') respond(['media'=>projectMediaReferences($db)]);
     if ($action === 'version') {
         $loaded=readProject($db,$a['id']);
         respond(['id'=>$loaded['id'],'revision'=>$loaded['revision']]);
@@ -105,6 +107,7 @@ try {
     }
     if ($action === 'releases') respond(['releases'=>publishedReleases($config)]);
     if ($actor['role_code'] === 'reader') respond(['error'=>'Nur Lesezugriff'],403);
+    if ($action === 'recover-browser') respond(preserveBrowserProject($db,$config,$a['project'],$a['sourceId'] ?? null,$actor['id']));
     if ($action === 'withdraw') respond(withdrawRelease($config,$a['id'],$a['version']));
     if ($action === 'history-projects') {
         $entries = [];
@@ -135,9 +138,10 @@ try {
         respond(changeProject($db,$config,$a['id'],$a['revision'],$a['project']));
     }
     if ($action === 'delete') respond(changeProject($db,$config,$a['id'],$a['revision']));
-    if ($action === 'save') {
+    if ($action === 'save' || $action === 'import-new') {
         validateStory($a['project']);
         convertStory($a['project'],$config['private'],false);
+        if ($action === 'import-new') respond(putProject($db,$a['project']));
         respond(putProject($db,$a['project'],$a['id'] ?? null,$a['revision'] ?? null));
     }
     if ($action === 'publish') respond(publish($db,$config,$a['id'],$a['revision']));

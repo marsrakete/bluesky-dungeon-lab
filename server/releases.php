@@ -31,8 +31,13 @@ function publishedReleases(array $config): array {
         $result=[];
         foreach (readCatalog($config) as $id=>$entry) {
             if (!activeRelease($entry)) continue;
+            $files=releaseFiles($config,$id,$entry);
+            $publishedAt=null;
+            foreach (array_keys($files) as $path) {
+                if (is_file($path)) {$publishedAt=gmdate(DATE_ATOM,filemtime($path));break;}
+            }
             $result[]=['id'=>$id,'title'=>$entry['title'],'url'=>$config['origin'].'/spielen/'.$entry['slug'].'/',
-                'version'=>releaseVersion($entry,releaseFiles($config,$id,$entry))];
+                'publishedAt'=>$publishedAt,'version'=>releaseVersion($entry,$files)];
         }
         usort($result,'compareReleaseTitles');
         return $result;

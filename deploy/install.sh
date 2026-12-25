@@ -22,7 +22,7 @@ install -d -m 0711 -o root -g root /var/lib/dungeon
 install -d -m 700 -o dungeon -g dungeon /var/lib/dungeon/private
 install -d -m 2750 -o dungeon -g www-data /var/lib/dungeon/play
 install -m 640 -o markus -g dungeon server/*.php server/consent.html /var/www/htdocs_dungeon/app/server/
-install -m 640 -o markus -g dungeon index.html history-recovery.js project-session.js player-runtime.js favicon* apple-touch-icon.png og-dungeon.jpg bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
+install -m 640 -o markus -g dungeon index.html history-recovery.js project-session.js player-runtime.js browser-storage.js favicon* apple-touch-icon.png og-dungeon.jpg bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
 printf '%s\n' "<?php require '/var/www/htdocs_dungeon/app/server/index.php';" > /var/www/htdocs_dungeon/www/index.php
 chmod 644 /var/www/htdocs_dungeon/www/index.php
 dbpass=$(openssl rand -hex 32)

@@ -150,7 +150,7 @@ async function run() {
   await mobile(published.url);
   await mobile(exported);
   // Einzelbilder erhalten ebenfalls sichtbaren ALT-Text und eine Vergrößerung.
-  const first=museum.rooms[0].galleryImages[0];
+  const first=JSON.parse(fs.readFileSync("Spielgeschichten/0713-Kurzfassung.json")).rooms.find(room=>room.image).image;
   const single={version:1,title:"Einzelbild",start:"start",rooms:[{id:"start",title:"Bildraum",text:"Einzelbildtext",x:100,y:100,exits:[],image:{data:first.data,alt:first.alt,width:first.width,height:first.height}}]};
   const created=await api(editor,"save",{project:single});
   const singleUrl=(await api(editor,"publish",created)).url;
@@ -160,6 +160,46 @@ async function run() {
   assert.equal(await hosted.locator(".carousel-controls").count(),0);
   await hosted.getByRole("button",{name:"Bild vergrößern",exact:true}).click();
   await hosted.locator(".player-lightbox").waitFor({state:"visible"});
+  // Das Museum ist nicht mehr geöffnet: seine 60 Cache-Dateien müssen als letzte Zuordnung erkennbar sein.
+  if (await editor.getAttribute("#project-menu","open")===null) await editor.click("#project-menu summary");
+  await editor.click("#central-open");
+  await editor.selectOption("#central-list",created.id);
+  await editor.click("#central-load");
+  await editor.waitForSelector("#central-dialog",{state:"hidden"});
+  assert.equal(await editor.inputValue("#story"),"Einzelbild");
+  const mediaIndex=await api(editor,"media-index");
+  assert.equal(mediaIndex.media.filter(entry=>entry.project===museum.title).length,60);
+  assert.ok(!JSON.stringify(mediaIndex).includes("data:image"));
+  assert.ok(mediaIndex.media.every(entry=>!Object.hasOwn(entry,"data")));
+  // Ältere Browserdateien besitzen noch keine lokalen Zuordnungsmetadaten.
+  await editor.evaluate(async title=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open("bluesky-dungeon-lab-gallery-v1",1);r.onsuccess=()=>resolve(r.result);});
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("assets","readwrite");
+      const request=tx.objectStore("assets").openCursor();
+      request.onsuccess=()=>{
+        const cursor=request.result;
+        if (!cursor) return;
+        const value=cursor.value;
+        if (value.projectTitle===title) {
+          for (const key of ["projectTitle","roomTitle","title","artist"]) delete value[key];
+          cursor.update(value);
+        }
+        cursor.continue();
+      };
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+  },museum.title);
+  if (await editor.getAttribute("#account-menu","open")===null) await editor.click("#account-menu summary");
+  await editor.click("#account-menu [data-cache-open]");
+  await editor.locator("#browser-storage-result").filter({hasText:/nichts gelöscht/}).waitFor();
+  const cachedMuseum=editor.locator("#browser-storage-media details").filter({has:editor.locator("summary",{hasText:"Zentrales Projekt: Schloss der Künste"})});
+  assert.match(await cachedMuseum.locator("summary").textContent(),/60 Dateien/);
+  assert.match(await cachedMuseum.locator(".storage-group-reasons").textContent(),/ohne gefundene Referenz/);
+  await cachedMuseum.locator("summary").click();
+  assert.equal(await cachedMuseum.locator(".storage-media-list > li").count(),60);
+  assert.match(await cachedMuseum.textContent(),/Mona Lisa/);
   assert.deepEqual(errors,[]);
   console.log("OK: 60 Museumsbilder in gehostetem Spiel und Offline-HTML, Titel/Künstler/ALT, Tastatur, Zoom, echtes Wischen, Hochformat und Einzelbilder");
   console.log("Screenshots:",dir);
