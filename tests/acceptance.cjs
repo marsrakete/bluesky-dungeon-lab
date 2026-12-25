@@ -85,7 +85,7 @@ async function profile(options={}) {
 async function load(p) {
   await p.click("#project-menu summary");
   await p.click("#central-open");
-  await p.click("#central-load");
+  await p.locator("#central-project-cards [data-project-open]").first().click();
   await p.waitForSelector("#central-dialog",{state:"hidden"});
   await p.waitForSelector('#project-save-state[data-state="saved"]');
 }
@@ -106,7 +106,7 @@ async function play(p) {
     const selector=ids.get(r.id);
     await p.goto(p.url().split("#")[0]+selector);
     await p.waitForSelector(selector+":visible");
-    assert.equal(await p.textContent(selector+" p"),r.text);
+    assert.equal(await p.textContent(selector+" .scene-content > p"),r.text);
     if (r.imageMode==="video") await p.waitForFunction(playing);
     const links=p.locator(selector+" a");
     const exits=[...r.exits];
@@ -154,6 +154,11 @@ async function accounts(admin) {
   const csrf=await reader.getAttribute('meta[name="lab-host"]',"data-csrf");
   const options={headers:{"X-Dungeon":"editor","X-CSRF-Token":csrf},data:{action:"save"}};
   assert.equal((await reader.request.post(base+"/api",options)).status(),403);
+  for (const action of ["replace","delete","withdraw","recover-browser","import-new"]) {
+    options.data.action=action;
+    assert.equal((await reader.request.post(base+"/api",options)).status(),403);
+  }
+  assert.equal(await reader.locator("#central-delete").isHidden(),true);
   assert.equal((await reader.request.get(base+"/users")).status(),403);
   assert.equal((await reader.request.post(base+"/api",{headers:{"X-Dungeon":"editor"},data:{action:"list"}})).status(),403);
   options.data.action="list";
@@ -275,6 +280,357 @@ async function autosave(p,other,id,url) {
   console.log("Automatische Speicherung, Serverstand nach Reload, Geräteabgleich und Offline-Wiederherstellung OK");
 }
 
+/** Sendet eine Projektaktion mit der echten Browsersitzung. Eingabe Seite, Aktion und optionale Nutzdaten; Rückgabe Promise mit Status und JSON. */
+async function projectApi(page,action,data={}) {
+  const csrf=await page.getAttribute('meta[name="lab-host"]',"data-csrf");
+  const response=await page.request.post(base+"/api",{headers:{"X-Dungeon":"editor","X-CSRF-Token":csrf,Origin:base},data:{action,...data}});
+  return {status:response.status(),data:await response.json()};
+}
+/** Öffnet ein bestimmtes Projekt über den sichtbaren Projektdialog. Eingabe Seite und Projekt-ID; Rückgabe Promise ohne Ergebnis. */
+async function chooseProject(page,id) {
+  if (await page.locator("#central-dialog").isVisible()) await page.locator('#central-dialog > form[method="dialog"] button').click();
+  if (await page.getAttribute("#project-menu","open")===null) await page.click("#project-menu summary");
+  await page.click("#central-open");
+  await page.locator(`#central-project-cards [data-project-open][data-project-id="${id}"]`).click();
+  await page.waitForSelector("#central-dialog",{state:"hidden"});
+}
+/** Prüft Ersetzen und Löschen über Oberfläche und API mit konkurrierenden Geräten. Eingabe zwei Seiten; Rückgabe Promise ohne Ergebnis. */
+async function lifecycle(a,b) {
+  const original={version:1,title:"Lebenszyklus Original",start:"start",rooms:[{id:"start",title:"Anfang",text:"Vorher",x:100,y:100,exits:[],ending:true}]};
+  const created=await projectApi(a,"save",{project:original});
+  assert.equal(created.status,200);
+  const id=created.data.id;
+  await chooseProject(a,id);
+  await chooseProject(b,id);
+  const published=await projectApi(a,"publish",{id,revision:1});
+  assert.equal(published.status,200);
+  const publicHTML=await (await fetch(published.data.url)).text();
+  const replacement={version:1,title:"Lebenszyklus Ersetzt",start:"neu",rooms:[
+    {id:"neu",title:"Neuer Anfang",text:"Nachher",x:100,y:100,exits:[{label:"Weiter",to:"ende"}]},
+    {id:"ende",title:"Ende",text:"Fertig",x:300,y:100,exits:[],ending:true}
+  ]};
+  const upload={name:"ersatz.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(replacement))};
+  await a.setInputFiles("#file",upload);
+  assert.equal(await a.inputValue("#project-import-mode"),"import");
+  await a.selectOption("#project-import-mode","replace");
+  assert.match(await a.textContent("#project-import-target"),/Lebenszyklus Original.*1 Szenen.*2 Szenen/);
+  const other=structuredClone(original);
+  other.rooms[0].text="Anderes Gerät";
+  assert.equal((await projectApi(b,"save",{id,revision:1,project:other})).status,200);
+  await a.click("#confirm-import");
+  await a.locator("#import-status").filter({hasText:/Versionskonflikt/}).waitFor();
+  assert.equal((await projectApi(a,"read",{id})).data.project.rooms[0].text,"Anderes Gerät");
+  await a.locator('#import-dialog form[method="dialog"] button').click();
+  await chooseProject(a,id);
+  await a.locator("#room-text").waitFor();
+  await a.waitForFunction(()=>document.querySelector("#room-text").value==="Anderes Gerät");
+  await a.setInputFiles("#file",upload);
+  await a.selectOption("#project-import-mode","replace");
+  await a.click("#confirm-import");
+  await a.waitForSelector("#import-dialog",{state:"hidden"});
+  assert.equal(await a.inputValue("#story"),replacement.title);
+  assert.equal(await a.inputValue("#room-text"),"Nachher");
+  if (await a.getAttribute("#project-menu","open")===null) await a.click("#project-menu summary");
+  const recoveryDownload=a.waitForEvent("download");
+  await a.click("#project-recovery-download");
+  const recovered=JSON.parse(fs.readFileSync(await (await recoveryDownload).path()));
+  assert.equal(recovered.title,original.title);
+  assert.equal(recovered.rooms[0].text,"Anderes Gerät");
+  const replaced=await projectApi(a,"read",{id});
+  assert.equal(replaced.data.revision,3);
+  assert.equal(replaced.data.project.rooms.length,2);
+  assert.equal((await projectApi(a,"replace",{id,revision:3,project:null})).status,422);
+  assert.equal((await projectApi(a,"delete",{id,revision:2})).status,409);
+  assert.equal((await projectApi(a,"save",{id,revision:2,project:other})).status,409);
+  assert.equal(await (await fetch(published.data.url)).text(),publicHTML);
+  assert.ok(fs.readdirSync(dir+"/assets/project-backups").some(name=>name.startsWith(id+"-r2-replace-")));
+  // Eine Bestätigung darf einen nach Öffnen des Dialogs neu gespeicherten Stand nicht löschen.
+  if (await a.getAttribute("#project-menu","open")===null) await a.click("#project-menu summary");
+  await a.click("#central-delete");
+  assert.equal(await a.locator("#project-delete-confirm").isDisabled(),true);
+  const changed=structuredClone(replacement);
+  changed.rooms[0].text="Vor Löschen geändert";
+  assert.equal((await projectApi(b,"save",{id,revision:3,project:changed})).status,200);
+  await a.check("#project-delete-ack");
+  await a.click("#project-delete-confirm");
+  await a.locator("#project-delete-status").filter({hasText:/Versionskonflikt/}).waitFor();
+  assert.equal((await projectApi(a,"read",{id})).status,200);
+  await a.locator('#project-delete-dialog form[method="dialog"] button').click();
+  await chooseProject(a,id);
+  await a.waitForFunction(()=>document.querySelector("#room-text").value==="Vor Löschen geändert");
+  await chooseProject(b,id);
+  let offline=false;
+  /** Hält ausschließlich den Schreibzugriff des zweiten Testgeräts offline. Eingabe Route; Rückgabe Promise ohne Ergebnis. */
+  async function holdSave(route) {
+    if (offline && route.request().postDataJSON().action==="save") await route.abort();
+    else await route.continue();
+  }
+  await b.route(base+"/api",holdSave);
+  offline=true;
+  await b.fill("#room-text","Nicht gespeicherte Browseränderung");
+  await b.waitForSelector('#project-save-state[data-state="error"]');
+  if (await a.getAttribute("#project-menu","open")===null) await a.click("#project-menu summary");
+  await a.click("#central-delete");
+  await a.check("#project-delete-ack");
+  await a.click("#project-delete-confirm");
+  await a.waitForSelector("#project-delete-dialog",{state:"hidden"});
+  assert.equal((await projectApi(a,"read",{id})).status,409);
+  assert.equal((await projectApi(a,"save",{id,revision:4,project:changed})).status,409);
+  assert.equal(await (await fetch(published.data.url)).text(),publicHTML);
+  const backup=JSON.parse(fs.readFileSync(dir+"/assets/project-backups/"+fs.readdirSync(dir+"/assets/project-backups").find(name=>name.startsWith(id+"-r4-delete-"))));
+  assert.equal(backup.project.rooms[0].text,"Vor Löschen geändert");
+  const recovery=JSON.parse(await a.evaluate(()=>localStorage.getItem("bluesky-dungeon-lab-v1-recovery")));
+  assert.equal(recovery.title,replacement.title);
+  offline=false;
+  await b.unroute(base+"/api",holdSave);
+  await b.reload();
+  await b.locator("#project-recovery-note").filter({hasText:/wurde gelöscht/}).waitFor();
+  assert.equal(await b.inputValue("#room-text"),"Nicht gespeicherte Browseränderung");
+  // Auch eine leere Projektliste darf keinen gelöschten Entwurf automatisch wieder anlegen.
+  const remaining=(await projectApi(a,"list")).data.projects;
+  for (const entry of remaining.slice(1)) assert.equal((await projectApi(a,"delete",{id:entry.id,revision:entry.revision})).status,200);
+  await chooseProject(a,remaining[0].id);
+  if (await a.getAttribute("#project-menu","open")===null) await a.click("#project-menu summary");
+  await a.click("#central-delete");
+  await a.check("#project-delete-ack");
+  await a.click("#project-delete-confirm");
+  await a.waitForSelector("#project-empty-new:visible");
+  await a.reload();
+  await a.waitForSelector("#project-empty-new:visible");
+  assert.equal((await projectApi(a,"list")).data.projects.length,0);
+  assert.equal(await a.inputValue("#story"),"Kein Projekt geöffnet");
+  assert.equal(await (await fetch(published.data.url)).text(),publicHTML);
+  // Öffentliche Versionen bleiben auch ohne Entwurf über die Verwaltung zurückziehbar.
+  await a.locator('#central-dialog > form[method="dialog"] button').click();
+  if (await a.getAttribute("#publish-menu","open")===null) await a.click("#publish-menu summary");
+  await a.click("#manage-releases");
+  await a.locator('#release-list option[value="'+id+'"]').waitFor({state:"attached"});
+  await a.selectOption("#release-list",id);
+  assert.equal(await a.locator("#release-withdraw").isDisabled(),true);
+  assert.equal(await a.getAttribute("#release-url","href"),published.data.url);
+  await a.check("#release-ack");
+  await a.click("#release-withdraw");
+  await a.locator("#release-status").filter({hasText:/wurde zurückgezogen/}).waitFor();
+  assert.equal((await fetch(published.data.url)).status,404);
+  assert.equal((await fetch(published.data.url+"index.html")).status,404);
+  assert.ok(!(await (await fetch(base+"/spielen/")).text()).includes('href="'+new URL(published.data.url).pathname+'"'));
+  assert.equal((await projectApi(a,"list")).data.projects.length,0);
+  assert.ok(!(await projectApi(a,"releases")).data.releases.some(entry=>entry.id===id));
+  assert.ok(fs.readdirSync(dir+"/assets/release-backups").some(name=>name.startsWith(id+"-")));
+  console.log("Öffentliche Spielversion ohne Entwurf über Oberfläche zurückgezogen: Bestätigung, Übersicht, URL-404 und Sicherung OK");
+  console.log("JSON-Ersetzen und Projektlöschen: Oberfläche, Vorschau, Konflikte, Backups, Geräte-Wiederherstellung, leere Liste und unabhängiges Spiel OK");
+}
+
+/** Prüft volle Browserablage, konservative Bereinigung und Offline-Wiederherstellung. Eingabe Editorseite; Rückgabe Promise ohne Ergebnis. */
+async function browserStorageTest(page) {
+  await page.waitForSelector('#project-save-state[data-state="saved"]');
+  const original=(await projectApi(page,"list")).data.projects[0];
+  await page.addInitScript(()=>{
+    window.simulateStorageQuota=true;
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function storageWrite(key,value) {
+      if (window.simulateStorageQuota && this===window.localStorage && key.startsWith("bluesky-dungeon-lab-")) throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+      return write.call(this,key,value);
+    };
+    const put=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function mediaWrite(...args) {
+      if (window.simulateMediaQuota && this.name==="assets") throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+      return put.apply(this,args);
+    };
+  });
+  await page.reload();
+  await page.waitForSelector('#project-save-state[data-state="saved"]');
+  await page.waitForSelector("#browser-storage-warning:visible");
+  assert.equal(await page.inputValue("#story"),story.title);
+  await page.fill("#room-text","Trotz vollem Browser zentral gespeichert");
+  await page.waitForFunction(()=>document.querySelector('#project-save-state').dataset.state==="saved");
+  assert.equal((await projectApi(page,"read",{id:original.id})).data.project.rooms[0].text,"Trotz vollem Browser zentral gespeichert");
+  await page.evaluate(async()=>{
+    window.simulateStorageQuota=false;
+    localStorage.setItem("dungeon:other:bluesky-dungeon-lab-v1","Andere Kontodaten");
+    localStorage.setItem("bluesky-dungeon-lab-legacy-protected-plan",JSON.stringify({posts:[{assetId:"protected-plan"}]}));
+    const recovery={version:1,title:"Geschützte Kopie",start:"start",rooms:[{id:"start",title:"Start",text:"Noch nicht gesichert",x:100,y:100,exits:[],galleryImages:[{assetId:"protected-recovery",alt:"Bild",width:1,height:1}]}],localBinding:{id:"unbekannt",revision:1,pending:true}};
+    localStorage.setItem("bluesky-dungeon-lab-v1-recovery",JSON.stringify(recovery));
+    const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("bluesky-dungeon-lab-gallery-v1",1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("assets","readwrite");
+      const store=tx.objectStore("assets");
+      for (const assetId of ["orphan-old","protected-plan","protected-recovery"]) {
+        const record={assetId,data:"Testbild",cachedAt:Date.now()-3600000};
+        if (assetId==="orphan-old") Object.assign(record,{projectTitle:"Früheres Museum",roomTitle:"Renaissance",title:"Altes Kunstwerk",artist:"Testkünstler"});
+        store.put(record);
+      }
+      store.put({assetId:"upload-recent",data:"Noch nicht zugeordneter Upload",cachedAt:Date.now()});
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+  });
+  await page.click("#browser-storage-warning [data-cache-open]");
+  await page.locator("#browser-storage-result").filter({hasText:/nichts gelöscht/}).waitFor();
+  assert.match(await page.textContent("#browser-storage-details"),/ältere, nicht referenzierte Medien/);
+  assert.match(await page.textContent("#browser-storage-details"),/Dateien ohne Referenz, vorübergehend als neuer Upload geschützt/);
+  const groups=page.locator("#browser-storage-media details");
+  const previous=groups.filter({has:page.locator("summary",{hasText:"Geschützte Kopie"})});
+  await previous.locator("summary").click();
+  assert.equal(await previous.locator(".storage-medium-name").count(),1);
+  assert.match(await previous.locator(".storage-medium-info").textContent(),/protected-recovery/);
+  assert.match(await previous.locator(".storage-medium-reasons").textContent(),/Vorherige Wiederherstellungskopie/);
+  assert.match(await previous.locator(".storage-medium-context").textContent(),/Start/);
+  assert.match(await page.textContent("#browser-storage-media"),/Zuletzt zugeordnet: Früheres Museum/);
+  assert.match(await page.textContent("#browser-storage-media"),/Altes Kunstwerk — Testkünstler/);
+  assert.match(await page.textContent("#browser-storage-media"),/Projektzuordnung nicht mehr vorhanden/);
+  assert.match(await page.textContent("#browser-storage-media"),/vor weniger als fünf Minuten gespeichert, ohne gefundene Referenz/);
+  await page.screenshot({path:dir+"/browser-storage-details.png",fullPage:true});
+  await page.click("#browser-storage-clean");
+  await page.locator("#browser-storage-result").filter({hasText:/verwaiste Mediendateien bereinigt/}).waitFor();
+  const preserved=await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open("bluesky-dungeon-lab-gallery-v1",1);r.onsuccess=()=>resolve(r.result);});
+    const keys=await new Promise(resolve=>{const r=db.transaction("assets").objectStore("assets").getAllKeys();r.onsuccess=()=>resolve(r.result);});
+    db.close();
+    return {keys,other:localStorage.getItem("dungeon:other:bluesky-dungeon-lab-v1"),recovery:JSON.parse(localStorage.getItem("bluesky-dungeon-lab-v1-recovery")),snapshot:JSON.parse(localStorage.getItem("bluesky-dungeon-lab-v1"))};
+  });
+  assert.ok(!preserved.keys.includes("orphan-old"));
+  for (const key of ["protected-plan","protected-recovery","upload-recent"]) assert.ok(preserved.keys.includes(key));
+  assert.equal(preserved.other,"Andere Kontodaten");
+  assert.equal(preserved.recovery.rooms[0].text,"Noch nicht gesichert");
+  for (const room of preserved.snapshot.rooms) if (room.image) {
+    assert.equal(room.image.data,undefined);
+    assert.match(room.image.assetId,/^image-/);
+  }
+  await page.locator('#browser-storage-dialog form[method="dialog"] button').click();
+  await page.evaluate(()=>{window.simulateMediaQuota=true;});
+  await chooseProject(page,original.id);
+  assert.equal(await page.inputValue("#story"),story.title);
+  await page.waitForSelector("#browser-storage-warning:visible");
+  await page.evaluate(()=>{window.simulateMediaQuota=false;});
+  let offline=true;
+  /** Hält Schreibzugriffe dieses Testgeräts offline. Eingabe Route; Rückgabe Promise ohne Ergebnis. */
+  async function offlineSave(route) {
+    if (offline && route.request().postDataJSON().action==="save") await route.abort();
+    else await route.continue();
+  }
+  await page.route(base+"/api",offlineSave);
+  await page.fill("#room-text","Geschützte Offline-Änderung");
+  await page.waitForSelector('#project-save-state[data-state="error"]');
+  if (await page.getAttribute("#account-menu","open")===null) await page.click("#account-menu summary");
+  await page.click("#account-menu [data-cache-open]");
+  await page.locator("#browser-storage-result").filter({hasText:/nichts gelöscht/}).waitFor();
+  await page.click("#browser-storage-clean");
+  await page.locator("#browser-storage-result").filter({hasText:/verwaiste Mediendateien bereinigt/}).waitFor();
+  const pending=await page.evaluate(()=>JSON.parse(localStorage.getItem("bluesky-dungeon-lab-v1")));
+  assert.equal(pending.localBinding.pending,true);
+  assert.equal(pending.rooms[0].text,"Geschützte Offline-Änderung");
+  // Ein nicht lesbarer Datensatz verhindert vorsichtshalber jede Medienlöschung.
+  await page.evaluate(()=>localStorage.setItem("bluesky-dungeon-lab-broken"," {kaputt"));
+  await page.click("#browser-storage-refresh");
+  await page.locator("#browser-storage-note").filter({hasText:/nicht lesbar/}).waitFor();
+  await page.evaluate(()=>{localStorage.removeItem("bluesky-dungeon-lab-broken");window.simulateStorageQuota=false;});
+  offline=false;
+  await page.unroute(base+"/api",offlineSave);
+  await page.reload();
+  await page.waitForSelector("#project-recovery:visible");
+  assert.equal(await page.inputValue("#room-text"),"Geschützte Offline-Änderung");
+  console.log("Browser-Speicher OK: Quota, kompakte Einzelbilder, Herkunft/Schutzgründe je Datei, unbekannte/letzte Zuordnung, verwaiste Medien, Kontenschutz und Offline-Wiederherstellung");
+}
+
+/** Prüft neuen JSON-Import trotz altem Versionskonflikt mit zentraler Wiederherstellung. Eingabe zwei Editorseiten; Rückgabe Promise ohne Ergebnis. */
+async function independentImport(a,b) {
+  const image=structuredClone(story.rooms.find(room=>room.image).image);
+  const previous={version:1,title:"Bisheriges Projekt",start:"start",rooms:[
+    {id:"start",title:"Anfang",text:"Ursprünglicher Stand",x:100,y:100,exits:[{label:"Weiter",to:"ende"}],image},
+    {id:"ende",title:"Ende",text:"Fertig",x:300,y:100,exits:[],ending:true}
+  ],publicationHistories:[{version:1,account:"did:plc:importtest",publications:[{title:"Bisheriges Projekt",posts:[{key:"2222222222222",room:{title:"Anfang"},record:{$type:"app.bsky.feed.post",text:"Historischer Post",createdAt:"2026-12-24T00:00:00Z"}}]}]}]};
+  const created=(await projectApi(a,"save",{project:previous})).data;
+  await chooseProject(a,created.id);
+  await a.evaluate(()=>localStorage.setItem("bluesky-dungeon-lab-v1-recovery",JSON.stringify({title:"Schon vorhandene Wiederherstellung",rooms:[]})));
+  const earlier=await a.evaluate(()=>localStorage.getItem("bluesky-dungeon-lab-v1-recovery"));
+  const remote=structuredClone(previous);
+  remote.rooms[0].text="Neuer Serverstand";
+  assert.equal((await projectApi(b,"save",{id:created.id,revision:1,project:remote})).status,200);
+  const serverBefore=(await projectApi(b,"read",{id:created.id})).data;
+  await a.fill("#room-text","Abweichender lokaler Entwurf");
+  await a.waitForSelector('#project-save-state[data-state="error"]');
+  if (await a.getAttribute("#project-menu","open")===null) await a.click("#project-menu summary");
+  await a.click("#central-recovery");
+  const incoming=structuredClone(previous);
+  incoming.rooms[0].text="Inhalt aus dem neuen JSON";
+  const upload={name:"neues-projekt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(incoming))};
+  const choosing=a.waitForEvent("filechooser");
+  await a.click("#project-import-independent");
+  await (await choosing).setFiles(upload);
+  await a.waitForSelector("#import-dialog:visible");
+  assert.equal(await a.inputValue("#project-import-mode"),"import");
+  assert.equal(await a.locator("#central-dialog").isVisible(),false);
+  assert.match(await a.textContent("#project-import-target"),/Versionskonflikt muss nicht aufgelöst werden/);
+  let failOnce=true;
+  /** Simuliert einen einzigen Netzfehler beim neuen Import nach erfolgreicher Sicherung. Eingabe Route; Rückgabe Promise ohne Ergebnis. */
+  async function failImport(route) {
+    if (failOnce && route.request().postDataJSON().action==="import-new") {failOnce=false;await route.abort();}
+    else await route.continue();
+  }
+  await a.route(base+"/api",failImport);
+  await a.click("#confirm-import");
+  await a.locator("#import-status").filter({hasText:/bereits zentral/}).waitFor();
+  assert.equal(await a.inputValue("#room-text"),"Abweichender lokaler Entwurf");
+  let entries=(await projectApi(b,"list")).data.projects;
+  let recoveries=entries.filter(entry=>entry.title.startsWith(previous.title+" – Wiederherstellung vom "));
+  assert.equal(recoveries.length,1);
+  const recovery=(await projectApi(b,"read",{id:recoveries[0].id})).data;
+  assert.equal(recovery.project.rooms[0].text,"Abweichender lokaler Entwurf");
+  assert.equal(recovery.project.rooms[0].image.data,image.data);
+  assert.deepEqual(recovery.project.rooms[0].exits,previous.rooms[0].exits);
+  assert.deepEqual(recovery.project.publicationHistories,serverBefore.project.publicationHistories);
+  assert.deepEqual((await projectApi(b,"read",{id:created.id})).data,serverBefore);
+  await a.click("#confirm-import");
+  await a.waitForSelector("#import-dialog",{state:"hidden"});
+  await a.unroute(base+"/api",failImport);
+  assert.equal(await a.inputValue("#room-text"),"Inhalt aus dem neuen JSON");
+  assert.equal(await a.evaluate(()=>localStorage.getItem("bluesky-dungeon-lab-v1-recovery")),earlier);
+  const binding=await a.evaluate(()=>JSON.parse(localStorage.getItem("bluesky-dungeon-lab-v1")).localBinding);
+  assert.notEqual(binding.id,created.id);
+  assert.notEqual(binding.id,recovery.id);
+  assert.equal(binding.pending,false);
+  assert.deepEqual((await projectApi(b,"read",{id:created.id})).data,serverBefore);
+  entries=(await projectApi(b,"list")).data.projects;
+  assert.equal(entries.filter(entry=>entry.title.startsWith(previous.title+" – Wiederherstellung vom ")).length,1);
+  // Ein identischer, bereits zentral gespeicherter Browserstand erzeugt keine weitere Wiederherstellung.
+  await a.setInputFiles("#file",upload);
+  await a.click("#confirm-import");
+  await a.waitForSelector("#import-dialog",{state:"hidden"});
+  const another=await a.evaluate(()=>JSON.parse(localStorage.getItem("bluesky-dungeon-lab-v1")).localBinding);
+  assert.notEqual(another.id,binding.id);
+  entries=(await projectApi(b,"list")).data.projects;
+  assert.equal(entries.filter(entry=>entry.title.includes(" – Wiederherstellung vom ")).length,1);
+  await a.reload();
+  await a.waitForSelector('#project-save-state[data-state="saved"]');
+  assert.equal(await a.inputValue("#room-text"),"Inhalt aus dem neuen JSON");
+  const beforeQuota=(await projectApi(b,"list")).data.projects;
+  const current=(await projectApi(b,"read",{id:another.id})).data;
+  current.project.rooms[0].text="Weiterer neuer Serverstand";
+  assert.equal((await projectApi(b,"save",{id:another.id,revision:current.revision,project:current.project})).status,200);
+  await a.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function fullBrowser(key,value) {
+      if (this===window.localStorage && key.startsWith("bluesky-dungeon-lab-")) throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+      return write.call(this,key,value);
+    };
+  });
+  await a.fill("#room-text","Ungespeichert nur im Arbeitsspeicher");
+  await a.waitForSelector('#project-save-state[data-state="error"]');
+  await a.setInputFiles("#file",upload);
+  await a.click("#confirm-import");
+  await a.waitForSelector("#import-dialog",{state:"hidden"});
+  assert.equal(await a.inputValue("#room-text"),"Inhalt aus dem neuen JSON");
+  await a.waitForSelector("#browser-storage-warning:visible");
+  const afterQuota=(await projectApi(b,"list")).data.projects;
+  const quotaCreated=afterQuota.filter(entry=>!beforeQuota.some(old=>old.id===entry.id));
+  assert.equal(quotaCreated.length,2);
+  const quotaRecovery=quotaCreated.find(entry=>entry.title.includes(" – Wiederherstellung vom "));
+  assert.equal((await projectApi(b,"read",{id:quotaRecovery.id})).data.project.rooms[0].text,"Ungespeichert nur im Arbeitsspeicher");
+  assert.equal((await projectApi(b,"read",{id:another.id})).data.project.rooms[0].text,"Weiterer neuer Serverstand");
+  console.log("Unabhängiger JSON-Import OK: alter Konflikt, zentrales Wiederherstellungsprojekt, Medien/Historie, Fehler/Wiederholung, eigene IDs und unveränderte Quellfassung");
+}
+
 /** Führt die lokale Abnahme aus. Keine Parameter, Promise ohne Ergebnis. */
 async function run() {
   await new Promise(waitForServer);
@@ -288,11 +644,35 @@ async function run() {
   browser=await chromium.launch({channel:"msedge",headless:true});
   const a=await profile();
   const b=await profile();
+  if (process.argv.includes("--import-only")) {
+    await signIn(a,"tester",secret);
+    await signIn(b,"tester",secret);
+    await a.waitForSelector('#project-save-state[data-state="saved"]');
+    await b.waitForSelector('#project-save-state[data-state="saved"]');
+    await independentImport(a,b);
+    return;
+  }
+  if (process.argv.includes("--storage-only")) {
+    await signIn(a,"tester",secret);
+    await browserStorageTest(a);
+    return;
+  }
+  if (process.argv.includes("--lifecycle-only")) {
+    await signIn(a,"tester",secret);
+    await signIn(b,"tester",secret);
+    await a.waitForSelector('#project-save-state[data-state="saved"]');
+    await b.waitForSelector('#project-save-state[data-state="saved"]');
+    await lifecycle(a,b);
+    return;
+  }
   await signIn(a,"tester",secret);
   await accounts(a);
   await signIn(a,"tester",secret);
   await signIn(b,"tester",secret);
+  await a.waitForSelector('#project-save-state[data-state="saved"]');
+  await b.waitForSelector('#project-save-state[data-state="saved"]');
   await a.setInputFiles("#file",source);
+  await a.selectOption("#project-import-mode","recognize");
   await a.click("#confirm-import");
   await a.waitForSelector("#import-dialog",{state:"hidden"});
   assert.equal(await a.inputValue("#room-text"),story.rooms[0].text);
@@ -340,6 +720,7 @@ async function run() {
   await rpc("tools/call",{name:"update_scene",arguments:{id,revision:latest.revision,sceneId:"start",changes:{text:story.rooms[0].text}}});
   await recovery(b,id);
   await autosave(b,a,id,url);
+  await lifecycle(a,b);
   await b.goto(base+"/account");
   const replacement=crypto.randomBytes(20).toString("hex");
   await b.fill('[name="currentPassword"]',secret);

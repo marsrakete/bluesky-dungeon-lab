@@ -22,7 +22,7 @@ install -d -m 0711 -o root -g root /var/lib/dungeon
 install -d -m 700 -o dungeon -g dungeon /var/lib/dungeon/private
 install -d -m 2750 -o dungeon -g www-data /var/lib/dungeon/play
 install -m 640 -o markus -g dungeon server/*.php server/consent.html /var/www/htdocs_dungeon/app/server/
-install -m 640 -o markus -g dungeon index.html history-recovery.js project-session.js favicon* apple-touch-icon.png og-dungeon.jpg bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
+install -m 640 -o markus -g dungeon index.html history-recovery.js project-session.js player-runtime.js browser-storage.js favicon* apple-touch-icon.png og-dungeon.jpg bluesky-dungeon-lab.schema.json /var/www/htdocs_dungeon/app/
 printf '%s\n' "<?php require '/var/www/htdocs_dungeon/app/server/index.php';" > /var/www/htdocs_dungeon/www/index.php
 chmod 644 /var/www/htdocs_dungeon/www/index.php
 dbpass=$(openssl rand -hex 32)
@@ -56,6 +56,7 @@ runuser -u dungeon -- php -d memory_limit=512M app/server/setup.php /etc/dungeon
 runuser -u dungeon -- php app/server/migrate-releases.php /etc/dungeon/config.php
 cd - >/dev/null
 install -m 644 deploy/pool.conf /etc/php/8.4/fpm/pool.d/dungeon.conf
+install -d -m 0750 -o root -g adm /var/log/apache2/dungeon
 install -m 644 deploy/dungeon.conf /etc/apache2/sites-available/dungeon.conf
 php-fpm8.4 -t
 systemctl reload php8.4-fpm

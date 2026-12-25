@@ -18,6 +18,12 @@ function encode(mixed $value): string {
     return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
+/** Prüft, ob die optionale Projektzeitmigration vorhanden ist. Eingabe PDO; Rückgabe bool. */
+function projectDatesAvailable(PDO $db): bool {
+    try {$db->query('SELECT created_at,updated_at FROM projects LIMIT 0');return true;}
+    catch (PDOException) {return false;}
+}
+
 /** Prüft Titel, Szenen und Verweise eines Projekts. Keine Rückgabe. */
 function validateStory(array $p): void {
     check(($p['version'] ?? null) === 1 && is_string($p['title'] ?? null)
@@ -103,12 +109,59 @@ function convertStory(array &$story, string $dir, bool $load): void {
 
 /** Liest Projektmetadaten aus PDO. Rückgabe Liste ohne Medienbytes. */
 function projects(PDO $db): array {
-    $entries=$db->query('SELECT id,title,revision,story FROM projects ORDER BY title,id')->fetchAll();
+    $hasProjectDates=projectDatesAvailable($db);
+    if ($hasProjectDates) $entries=$db->query('SELECT id,title,revision,story,created_at,updated_at FROM projects ORDER BY title,id')->fetchAll();
+    else $entries=$db->query('SELECT id,title,revision,story FROM projects ORDER BY title,id')->fetchAll();
     foreach ($entries as &$entry) {
-        $entry['scenes']=count(json_decode($entry['story'],true,512,JSON_THROW_ON_ERROR)['rooms']);
+        $story=json_decode($entry['story'],true,512,JSON_THROW_ON_ERROR);
+        $entry['scenes']=count($story['rooms']);
+        $entry['createdAt']=null;
+        $entry['updatedAt']=null;
+        if ($hasProjectDates) {
+            $entry['createdAt']=$entry['created_at'];
+            $entry['updatedAt']=$entry['updated_at'];
+        }
+        $entry['recoveryOf']=$story['recoveryOf'] ?? null;
+        $published=[];
+        $planned=0;
+        foreach (storyHistories($story) as $history) {
+            foreach ($history['publications'] as $plan) {
+                foreach ($plan['posts'] as $post) {
+                    if (isset($post['receipt'])) {
+                        $published[]=['account'=>$history['account'],'key'=>$post['key'],'createdAt'=>$post['record']['createdAt']];
+                    } else $planned++;
+                }
+            }
+        }
+        usort($published,'compareProjectPostDates');
+        $entry['bluesky']=['count'=>count($published),'planned'=>$planned,'latest'=>$published[0] ?? null];
         unset($entry['story']);
+        unset($entry['created_at'],$entry['updated_at']);
     }
     return $entries;
+}
+
+/** Sortiert Bluesky-Posts vom neuesten zum ältesten Zeitpunkt. Eingabe zwei Posts; Rückgabe Vergleichszahl. */
+function compareProjectPostDates(array $first,array $second): int {
+    return strcmp($second['createdAt'],$first['createdAt']);
+}
+
+/** Listet Medien-IDs der zugänglichen Projekte ohne Mediendaten. Eingabe PDO; Rückgabe Zuordnungen mit Projekt, Raum und Beschriftung. */
+function projectMediaReferences(PDO $db): array {
+    $result=[];
+    foreach (projects($db) as $entry) {
+        $story=readProject($db,$entry['id'])['project'];
+        foreach ($story['rooms'] as $room) {
+            $media=$room['galleryImages'] ?? [];
+            foreach (['image','video'] as $field) if (isset($room[$field])) $media[]=$room[$field];
+            foreach ($media as $asset) {
+                if (!is_string($asset['assetId'] ?? null) || $asset['assetId']==='') continue;
+                $name=implode(' — ',array_filter([$asset['title'] ?? '',$asset['artist'] ?? '']));
+                $result[]=['assetId'=>$asset['assetId'],'projectId'=>$entry['id'],'project'=>$story['title'],'room'=>$room['title'],'name'=>$name];
+            }
+        }
+    }
+    return $result;
 }
 
 /** Lädt ein Projekt anhand seiner ID aus PDO. Rückgabe ID, Revision und Projekt mit Dateinamen. */
@@ -116,7 +169,7 @@ function readProject(PDO $db, string $id): array {
     $q = $db->prepare('SELECT revision,story FROM projects WHERE id=?');
     $q->execute([$id]);
     $row = $q->fetch();
-    check((bool)$row, 'Projekt fehlt');
+    check((bool)$row, 'Versionskonflikt. Projekt fehlt oder wurde gelöscht.');
     return ['id'=>$id, 'revision'=>(int)$row['revision'], 'project'=>json_decode($row['story'], true, 512, JSON_THROW_ON_ERROR)];
 }
 
@@ -131,10 +184,13 @@ function putProject(PDO $db, array $story, ?string $id = null, ?int $revision = 
     if ($id === null) {
         check($revision === null);
         $id = bin2hex(random_bytes(12));
-        $db->prepare('INSERT INTO projects(id,title,revision,story) VALUES (?,?,1,?)')->execute([$id,$story['title'],encode($story)]);
+        if (projectDatesAvailable($db)) $insert=$db->prepare('INSERT INTO projects(id,title,revision,story,created_at,updated_at) VALUES (?,?,1,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)');
+        else $insert=$db->prepare('INSERT INTO projects(id,title,revision,story) VALUES (?,?,1,?)');
+        $insert->execute([$id,$story['title'],encode($story)]);
         return ['id'=>$id,'revision'=>1];
     }
-    $q = $db->prepare('UPDATE projects SET title=?,story=?,revision=revision+1 WHERE id=? AND revision=?');
+    if (projectDatesAvailable($db)) $q=$db->prepare('UPDATE projects SET title=?,story=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND revision=?');
+    else $q=$db->prepare('UPDATE projects SET title=?,story=?,revision=revision+1 WHERE id=? AND revision=?');
     $q->execute([$story['title'],encode($story),$id,$revision]);
     check($q->rowCount() === 1, 'Versionskonflikt. Projekt neu laden.');
     return ['id'=>$id,'revision'=>$revision+1];

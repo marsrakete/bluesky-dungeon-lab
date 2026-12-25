@@ -52,6 +52,28 @@ async function run() {
   await session.retry();
   assert.equal(session.pending,false);
   session.attach(null);
+  let releasePaused;
+  const activeWrite=new Promise(resolve=>{releasePaused=resolve});
+  let captured={text:"erstes"};
+  const pausedWrites=[];
+  const switching=new ProjectSession({delay:100000,capture(){return captured},async write(binding,snapshot){pausedWrites.push({binding,snapshot});await activeWrite;return {id:binding.id,revision:binding.revision+1}},async backup(){},changed(){}});
+  switching.attach({id:"vorher",revision:1});
+  switching.touch();
+  const pendingWrite=switching.flush();
+  captured={text:"noch ungespeichert"};
+  switching.touch();
+  const pause=switching.pause();
+  releasePaused();
+  await pendingWrite;
+  await pause;
+  assert.equal(pausedWrites.length,1);
+  assert.equal(switching.pending,true);
+  assert.equal(switching.binding.revision,2);
+  switching.attach({id:"neues-projekt",revision:1});
+  switching.resume();
+  await switching.flush();
+  assert.equal(pausedWrites.length,1);
+  assert.equal(switching.binding.id,"neues-projekt");
   console.log("OK: Schreibreihenfolge, Revisionen, Wiederherstellungskopie, Konfliktstopp und Netzwerkwiederholung");
 }
 run();
